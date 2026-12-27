@@ -1,0 +1,8 @@
+check,result,max_rel_diff,evidence_tier
+grad_energy eager,bitwise identical,0,primary_archived_report
+grad_force eager,bitwise identical,0,primary_archived_report
+rmse_e eager,bitwise identical,0,primary_archived_report
+rmse_f eager,bitwise identical,0,primary_archived_report
+loss eager,1 ULP difference,0,primary_archived_report
+rmse eager,1 ULP difference,0,primary_archived_report
+captured replay loss and grads,bitwise identical to eager reference,0,primary_archived_report

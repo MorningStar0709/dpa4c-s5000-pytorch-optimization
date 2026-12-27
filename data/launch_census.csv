@@ -1,0 +1,10 @@
+scope,caliber,task,config,phase,base_launches,fused_launches,delta,note,evidence_tier
+isolated loss closure pretest,closure_leaf_count,"all (nf=4, nloc=64)",base -> fused,loss forward,45,7,-38,Independent loss closure pretest C,primary_archived_report
+isolated loss closure pretest,closure_leaf_count,"all (nf=4, nloc=64)",base -> fused,loss backward share,18,5,-13,Independent loss closure pretest C,primary_archived_report
+isolated loss closure pretest,closure_leaf_count,"all (nf=4, nloc=64)",base -> fused,closure total,63,12,-51,45->7 forward plus 18->5 backward = -51,primary_archived_report
+whole-step capture probe,in_graph_leaf_census,G06,probe b4 (X1 OFF default),whole step,503,452,-51,Loss 45->7; backward 244->231,primary_archived_report
+whole-step capture probe,in_graph_leaf_census,A08,probe (X1 OFF),whole step,221,170,-51,"8 of 9 full captures 221->170 (loss 45->7, backward 147->134); one capture counted extra Inductor Triton kernels (361 leaves) and is excluded",primary_archived_report
+whole-step capture probe,in_graph_leaf_census,A01,probe (X1 OFF),whole step,231,180,-51,Loss 45->7; backward 157->144; X1 OFF non-production anchor,primary_archived_report
+payload matrix stable metric,median_aten_leaves,A01,production X1 ON,whole step median over full captures,225,172,-53,Aten-only leaves; Triton leaf instrumentation unstable across captures; tiling leaves this count unchanged at 225,primary_run_json
+payload matrix stable metric,median_aten_leaves,A08,production X1 OFF,whole step median over full captures,221,168,-53,Tiling leaves aten leaf count unchanged at 221,primary_run_json
+payload matrix stable metric,median_aten_leaves,G06,production X1 OFF,whole step median over full captures,312,259,-53,Tiling leaves aten leaf count unchanged at 312,primary_run_json

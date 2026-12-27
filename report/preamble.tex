@@ -1,0 +1,98 @@
+\newcommand{\reportauthor}{Yixiang Zhang}
+\usepackage[a4paper,textwidth=6.3in,textheight=255mm,left=25mm,top=21mm]{geometry}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{siunitx}
+\sisetup{per-mode=symbol,group-minimum-digits=4}
+\usepackage{graphicx}
+\graphicspath{{../figures/}{figures/}}
+\usepackage[table]{xcolor}
+\definecolor{linkblue}{HTML}{0B4F8A}
+\definecolor{urlblue}{HTML}{0B4F8A}
+\usepackage{microtype}
+\usepackage{caption}
+\usepackage{subcaption}
+\captionsetup{labelfont=bf,labelsep=period,font=small,skip=3pt}
+\captionsetup[diagram]{labelfont=bf,labelsep=period,font=small,skip=3pt}
+\usepackage{placeins}
+\usepackage{float}
+\floatstyle{plain}
+\newfloat{diagram}{htbp}{lod}
+\floatname{diagram}{Diagram}
+\renewcommand{\theHdiagram}{\arabic{diagram}}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=2pt,parsep=0pt}
+\usepackage{xurl}
+\Urlmuskip=0mu\relax
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,backgrounds,fit}
+
+\usepackage[backend=biber,style=numeric,sorting=none,maxbibnames=3,minbibnames=3,url=true,doi=true,eprint=true]{biblatex}
+\addbibresource{references.bib}
+\AtBeginBibliography{\raggedright\small\setlength{\bibitemsep}{2.5pt}}
+
+\usepackage[colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=urlblue,bookmarksnumbered=true]{hyperref}
+\hypersetup{
+  pdftitle={Optimizing DPA4C on MTT S5000 within PyTorch/torch\_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling},
+  pdfauthor={\reportauthor},
+  pdfsubject={Technical report on framework-level DPA4C optimization on MTT S5000}
+}
+
+\renewcommand{\abstractname}{Executive Summary}
+\newcommand{\figref}[1]{Fig.~\ref{#1}}
+\newcommand{\diagref}[1]{Diagram~\ref{#1}}
+\newcommand{\tabref}[1]{Table~\ref{#1}}
+\newcommand{\secref}[1]{Section~\ref{#1}}
+\newcommand{\eqnref}[1]{Eq.~(\ref{#1})}
+
+% Breakable monospace identifiers for inline code and filenames in prose/tables.
+\ExplSyntaxOn
+\NewDocumentCommand{\code}{m}{
+  \group_begin:
+  \tl_set:Nn \l_tmpa_tl {#1}
+  \tl_replace_all:Nnn \l_tmpa_tl {\_} {\_\allowbreak}
+  \tl_replace_all:Nnn \l_tmpa_tl {/} {/\allowbreak}
+  \tl_replace_all:Nnn \l_tmpa_tl {-} {-\allowbreak}
+  \texttt{\tl_use:N \l_tmpa_tl}
+  \group_end:
+}
+\ExplSyntaxOff
+
+% Float and table spacing tuned so floats sit near discussion without sparse pages.
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.96}
+\setlength{\aboverulesep}{2.5pt}
+\setlength{\belowrulesep}{2.5pt}
+\setlength{\textfloatsep}{7pt plus 1pt minus 1pt}
+\setlength{\floatsep}{8pt plus 1.5pt minus 1.5pt}
+\setlength{\intextsep}{6pt plus 1pt minus 1pt}
+\setlength{\bibitemsep}{0pt}
+\renewcommand{\bibfont}{\small}
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\bottomfraction}{0.85}
+\renewcommand{\textfraction}{0.08}
+\renewcommand{\floatpagefraction}{0.80}
+\setcounter{topnumber}{4}
+\setcounter{totalnumber}{6}
+\emergencystretch=2em
+\linespread{0.94}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{5pt plus 1pt minus 2pt}%
+  \setlength{\belowdisplayskip}{5pt plus 1pt minus 2pt}%
+  \setlength{\abovedisplayshortskip}{4pt plus 1pt}%
+  \setlength{\belowdisplayshortskip}{4pt plus 1pt}%
+}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-2.6ex plus -0.8ex minus -0.2ex}{1.3ex plus .2ex}%
+  {\normalfont\Large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-2.2ex plus -0.6ex minus -0.2ex}{1.0ex plus .2ex}%
+  {\normalfont\large\bfseries}}
+\renewcommand\paragraph{\@startsection{paragraph}{4}{\z@}%
+  {1.8ex plus 0.5ex minus 0.2ex}{-1em}%
+  {\normalfont\normalsize\bfseries}}
+\makeatother

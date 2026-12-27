@@ -1,0 +1,51 @@
+\section{Beyond the Operator Graph: An External Public Reference}
+\label{sec:beyond}
+
+Crossing the operator--graph ceiling requires reducing kernel count and keeping intermediates on device rather than tuning host frameworks, and a public MIT-licensed engine for this model and accelerator demonstrates that transition under official gates. We use it strictly as an external boundary reference for \secref{sec:hostdevice} and \secref{sec:hardware}: none of its code entered our submission or is redistributed here.
+
+\subsection{Artifact and build model}
+\label{subsec:ref-artifact}
+
+The reference is \code{lhhhappy/dpa4c-mtt-s5000} at \url{https://github.com/lhhhappy/dpa4c-mtt-s5000}, commit \code{541300ba2c5e0a70440645a3cd112e92dfea7ee0}, MIT license (verified via GitHub metadata), published post-contest on 2026-12-24 \cite{winnerrepo}. Static inventory gives \textbf{20,972 lines of MUSA C++} (30 \code{.mu} files) and \textbf{12,799 lines of Python} (35 \code{.py} files), plus 206 shell and 108 recipe JSON lines. No prebuilt binaries are shipped: kernels compile at runtime via \code{libmtrtc} for \code{mp\_31}. Descriptions below are paraphrases from static inspection with upstream file/line pointers, not copied code.
+
+\subsection{Mechanisms outside autograd and library GEMMs}
+\label{subsec:ref-mech}
+
+\paragraph{Training: 3--5 kernels per step, Python every 500--1,000 steps.} Upstream runs full forward, analytic force/parameter backward, and Adam on fresh sampled frames every step without PyTorch autograd on the hot path (\code{score\_engine.py:474-495}, \code{training.py}, \code{fast\_dpa4c\_trainer.py}). The generic path launches \textbf{5 kernels} spanning film/radial forward, field value, reverse field propagation, partial edge backward, and fused reduction with Adam (\code{score\_engine.py:474-495}). Specialized regimes use schedules labeled in the README as \code{4L+1} launches (G06 \code{zero\_k6}, A01 \code{a01\_zk6}) and \code{3L+1} launches (A08 \code{compact\_cell}), fusing forward/reverse passes and splitting reductions for SMEM occupancy (e.g., 8.8 KB to 6.05 KB in G06 to cross an MP31 occupancy cliff). Unsupported layouts fall back to stock \code{dp --pt-expt train} (\code{fast\_dpa4c\_trainer.py:162-300}).
+
+\code{BlockReplay} in \code{training.py} captures 1-step, \code{length}-step, and tail \code{MUSAGraph} graphs and replays by quotient/remainder indexing with a device step counter reading fresh \code{plan\_g[cur]} frames; default \code{length} is 1,000 steps (500 for \code{compact\_cell}), so Python is re-entered only every \textbf{500--1,000 steps} while every step computes new work and updates weights. \code{dpa\_geometry.py} precomputes dense neighbors in float64 via DeepMD's official builder plus distance, direction, cutoff envelope/derivative, and 8-component spherical harmonics into padded GPU arrays---weight-independent geometry like our L1, whereas learned features compute per step. Training precision pairs \textbf{FP16 WMMA} (\code{\_\_musa\_wmma\_m16n8k16\_mma} in \code{tile.mu:1-40}, FP32 accumulate) with \textbf{FP32 master weights and FP32 Adam moments} updated in-kernel and FP16 shadow weights written back; TF32/double-cast off; large training configs compile with \code{--use\_fast\_math} and fast transcendental intrinsics. In-kernel WMMA bypasses muBLAS boundaries, so our library skinny-GEMM ratios (\secref{subsec:skinny-fp16}) do not bound it.
+
+\paragraph{Inference and MD: 1--2 kernels and GPU-resident integration.} Size dispatch in \code{dpa4c\_engine.py:110-118} uses \textbf{1--2 kernels per force evaluation}: single \code{small\_fused} ($\leq$1,024 atoms; \code{small\_fused.mu}, 1,737 lines: neighbor trim, pair spline, readout encoding, a multilayer perceptron (MLP) with three layers for forward/backward, decode, FP64 force scatter, integrator tail); single \code{edge\_node\_i2.mu} (1,025--2,048; 903 lines: in-warp split-K fused MLP forward/backward and direct FP64 atomic accumulation avoiding HBM reduction buffers); single \code{edge\_node\_sub4.mu} (2,049--4,096; 1,046 lines); or two kernels \code{half\_edge.mu} plus \code{node\_2d\_fused.mu} ($>$4,096). Intermediates stay in registers/shared memory instead of round-tripping HBM between 114 launches.
+
+On MD (\code{gpu\_md\_engine.py}, \code{baoab.mu:99-146}), a \textbf{GPU-resident BAOAB Langevin-thermostat integrator} (a symplectic Langevin splitting scheme interleaving force kicks, position drifts, and Ornstein--Uhlenbeck random thermostat steps) fuses into force-kernel tail thread blocks, neighbor lists use a GPU cell list with Verlet skin, and excessive displacement sets a guard flag handled by rollback/replay at graph boundaries. Blocks make no per-step host--device round trip; host reads the guard flag only at graph/block boundaries (\code{gpu\_md\_engine.py:1079}, \code{trajectory.py:468-471}). Precision is FP64 for \textbf{coordinates, cutoff screening, and global energy/force/virial accumulators} and FP32 for \textbf{spherical harmonics, moments, and MLP}, with radial functions from 512-point CPU-FP64 precomputed spline tables (permitted lookup acceleration subject to accuracy gates). Audit and production share one engine in \code{md\_cli.py}, which writes \code{production\_audit.npz} (3 pairs, 6 frames) and \code{short\_trace.npz} and joins background writes before \code{done} (\code{md\_cli.py:291-345,486-548}), keeping archive flush inside \code{controller\_elapsed\_s}.
+
+\subsection{Official scores and implied step boundary}
+\label{subsec:ref-results}
+
+Upstream submission \code{174467} ranks 1/142 on the final public A-board snapshot \cite{aapisnapshot} with \textbf{$S_{\mathrm{train}} = 706.1315\times$}, \textbf{$S_{\mathrm{infer}} = 37.3665\times$}, and \textbf{$S_{\mathrm{total}} = 162.4367\times$} (tasks 581.81/932.66/648.86$\times$; inference cells 33.6955--50.7853, i.e.\ 33.70--50.79$\times$; app \textbf{95.4931} = 94.8672 / 91.6121 / 100.0). On the revised 50-card hidden B-board \cite{bboadreport} it ranks \textbf{2 at 158.30$\times$} (\textbf{training 695.71$\times$ / inference 36.02$\times$}), holding 50-card rank \#2 on all 50 cards with CV 2.15\%. B-board entries are geometric means over 48--50 valid cards relative to bracketed baselines $T_{\mathrm{base}}=\sqrt{T_{\mathrm{pre}}T_{\mathrm{post}}}$ under unified official training configuration and hidden test-B structures, so A-board and B-board columns are not item-by-item subtractable (5 of 19 competitors also had different best submissions in the two stages). B-board rank 1 is a separate submission (\code{174252}, 164.31$\times$, 732.64/36.85) admitted after whitelist-restricted plaintext repairs verified by public git diff and full gate re-tests \cite{bboadreport}. The only two disqualifications were cross-account submission reuse (account conduct), not custom fused engines \cite{bboadreport}.
+
+Against our A-board receipt (\tabref{tab:official-scores}), application scores nearly tie (95.4931 vs.\ 95.2102, gap 0.28 points), while training ratios differ by 83.3$\times$ and inference by 37.5$\times$. \tabref{tab:implied-compare} converts official ratios into \emph{implied} step times (derived, baseline/ratio) alongside our clean model-only \code{gpu\_model} windows (\code{data/beyond\_boundary\_compare.csv}, \code{data/inference\_phase\_anchors.csv}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Implied upstream step times (baseline / official ratio) vs.\ our clean model-only \code{gpu\_model} (\code{data/beyond\_boundary\_compare.csv}). `Ratio' = our \code{gpu\_model} (ms) divided by implied step (ms); `---' = no clean retained \code{gpu\_model}.}
+  \label{tab:implied-compare}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}l r r r r r@{}}
+    \toprule
+    Cell & Base (ms) & Up ratio & Implied (\textmu s) & \code{gpu\_model} (ms) & Ratio \\
+    \midrule
+    Train A01 & 43.709 & 581.8094 & 75.1 & --- & --- \\
+    Train A08 & 39.215 & 932.6591 & 42.0 & --- & --- \\
+    Train G06 & 40.240 & 648.8630 & 62.0 & --- & --- \\
+    Infer A01-S & 1.8077 & 34.1264 & 53.0 & 0.8982 & 16.96 \\
+    Infer A08-S & 1.5144 & 38.8814 & 38.9 & 0.8792 & 22.57 \\
+    Infer A08-L & 7.8451 & 34.8751 & 224.9 & 5.9933 & 26.64 \\
+    Infer G06-S & 1.4143 & 50.7853 & 27.8 & --- & --- \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+In \tabref{tab:implied-compare}, implied \emph{whole MD steps} upstream are 16.96--26.64$\times$ shorter than our \emph{model-only} GPU windows (on A08-S, 20.62$\times$ even against our 0.8033 ms replay model floor), and implied training steps are 42.0--75.1 \textmu s. Host wrappers or output formatting cannot compress a model-only GPU window: the gap sits inside kernel count and HBM intermediate traffic, exactly as \secref{sec:hostdevice}'s host--device separation implied. Reaching it requires writing, validating, and white-box documenting $\sim$21,000 lines of MUSA C++ plus runtime JIT and integrator machinery---a different engineering layer from our declared scope, not a Python knob left unturned.
+
+\FloatBarrier

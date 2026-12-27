@@ -1,0 +1,30 @@
+metric,item,label,value,unit
+bin_count,total_ge_100,>=100x,29,entries
+bin_count,total_10_to_100,10x to <100x,53,entries
+bin_count,total_3_to_10,3x to <10x,10,entries
+bin_count,total_lt_3,<3x,50,entries
+bin_share_pct,total_ge_100,>=100x,20.422535211268,percent
+bin_share_pct,total_10_to_100,10x to <100x,37.323943661972,percent
+bin_share_pct,total_3_to_10,3x to <10x,7.042253521127,percent
+bin_share_pct,total_lt_3,<3x,35.211267605634,percent
+n_entries,n_entries,n_entries,142,entries
+median_total,median_total,median_total,29.8215,x
+median_train,median_train,median_train,119.3279,x
+median_infer,median_infer,median_infer,8.4967,x
+median_app,median_app,median_app,94.71415,points
+min_total,min_total,min_total,0.6804,x
+max_total,max_total,max_total,162.4367,x
+top10_total,top10_total,top10_total,136.6015,x
+top20_total,top20_total,top20_total,116.6348,x
+count_total_ge_10,total_ge_10,total_ge_10,82,entries
+count_train_lt10_infer_lt2,train_lt10_infer_lt2,train_lt10_infer_lt2,50,entries
+count_train_ge100,train_ge_100,train_ge_100,72,entries
+count_train_ge100_infer_ge2,train_ge100_infer_ge2,train_ge100_infer_ge2,72,entries
+count_train_ge100_infer_ge10,train_ge100_infer_ge10,train_ge100_infer_ge10,65,entries
+count_train_lt10_infer_ge10,train_lt10_infer_ge10,train_lt10_infer_ge10,1,entries
+our_rank_total,v9af_total_rank,v9af_total_rank,95,rank
+our_rank_app,v9af_app_rank_desc,v9af_app_rank_desc,40,rank
+our_strictly_below_total_count,strictly_below_total,strictly_below_total,47,entries
+our_total_below_frac_pct,below_frac_total,below_frac_total,33.098591549296,percent
+our_total_below_frac_train,below_frac_train,below_frac_train,36.619718309859,percent
+our_total_below_frac_infer,below_frac_infer,below_frac_infer,16.901408450704,percent

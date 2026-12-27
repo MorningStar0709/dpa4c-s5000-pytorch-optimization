@@ -1,0 +1,64 @@
+\section{Official Results, Implied Step Times, and Leaderboard Position}
+\label{sec:results}
+
+Submission 173827's official receipt combines high training throughput with near-parity inference under the geometric aggregation of \eqnref{eq:sinfer}. \tabref{tab:official-scores} lists its official fields alongside pre-seed baseline configuration v9ad (submission 171573), sourced from official receipts and the public leaderboard snapshot \cite{aapisnapshot} (\code{data/official\_scores.csv}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Official A-board receipt fields for v9af (sub.\ 173827, \code{eligible=true}) and v9ad (sub.\ 171573) \cite{aapisnapshot} (\code{data/official\_scores.csv}). Speedups shown to 4 decimals; app scores on 0--100; all nine inference cells on v9af lie in 0.9721--1.0097.}
+  \label{tab:official-scores}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}l r r >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Metric & v9af & v9ad & Note \\
+    \midrule
+    $S_{\mathrm{total}}$ & 2.9060 & 2.8318 & $+2.62\%$ relative over v9ad \\
+    $S_{\mathrm{train}}$ & 8.4757 & 8.1004 & Geometric mean of 3 task ratios ($+4.63\%$) \\
+    Train A01 & 8.0144 & 8.1543 & Payload unchanged; $-1.71\%$ ratio variance \\
+    Train A08 & 9.6935 & 9.7870 & Payload unchanged; $-0.95\%$ ratio variance \\
+    Train G06 & 7.8374 & 6.6600 & L8 on G06; $+17.68\%$ gain \\
+    $S_{\mathrm{infer}}$ & 0.9964 & 0.9899 & Near parity; GM of 9 cells below \\
+    A01-S & 0.9957 & 0.9814 & v9af nine-cell range: 0.9721--1.0097 \\
+    A01-M & 0.9995 & 1.0002 & \\
+    A01-L & 1.0052 & 0.9950 & \\
+    A08-S & 0.9721 & 0.9906 & \\
+    A08-M & 1.0009 & 0.9976 & \\
+    A08-L & 1.0097 & 1.0009 & \\
+    G06-S & 1.0002 & 0.9688 & \\
+    G06-M & 0.9822 & 0.9784 & \\
+    G06-L & 1.0023 & 0.9970 & \\
+    App A01 ($\geq 93$) & 95.5339 & 95.5339 & Unrounded gate margin 2.53 \\
+    App A08 ($\geq 86$) & 90.0967 & 90.0967 & Unrounded gate margin 4.10 \\
+    App G06 ($\geq 98$) & 100.0000 & 100.0000 & App mean below is exact \\
+    App mean & 95.2102 & 95.2102 & Exact mean of three app scores \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+In \tabref{tab:official-scores}, L8 accounts for G06's 17.68\% training gain over v9ad, whereas byte-unchanged A01/A08 training payloads moved $-1.71\%$ and $-0.95\%$ from official node/round variance. Numerical identities hold within rounding: $\sqrt{8.4757 \times 0.9964} = 2.90606$ versus reported $2.9060$; GM of the nine rounded inference cells is $0.99636$ versus $0.9964$; and $(95.5339+90.0967+100.0)/3 = 95.2102$ exactly. Across all 142 A-board rows, max $|\sqrt{S_{\mathrm{train}}S_{\mathrm{infer}}}-S_{\mathrm{total}}|$ is $1.47\times10^{-4}$.
+
+\subsection{Implied versus measured step times}
+\label{subsec:implied}
+
+Dividing starter constants (43.709/39.215/40.240 ms) by official ratios gives \emph{implied} v9af training step times of \textbf{5.4538}, \textbf{4.0455}, and \textbf{5.1344 ms} (GM 4.8386 ms), and v9ad implied times of 5.360, 4.007, and 6.042 ms. These are ratio-derived estimates, not measured wall times. Locally measured payload window means on v9ad's training configuration (4.370, 3.535, 5.533 ms on A01 X1-ON, A08, G06, where X1 is Inductor coordinate-descent tuning) give starter-constant local ratios of 10.00, 11.09, and 7.27$\times$ (GM 9.31$\times$), so official/local per-task discounts were \textbf{0.815}, \textbf{0.882}, and \textbf{0.916} (GM 0.870). Discounts are not universal constants---an earlier full-length candidate had 0.845/0.925/0.916---so predictions must recalibrate per task from recent receipts. Implied inference step times for v9af span 1.4140 ms (G06-S) to 10.2717 ms (A01-L), including 1.5579 ms (A08-S) and 7.7697 ms (A08-L), within $-1.0\%$ to $+2.9\%$ of baselines (A08-S $+2.87\%$ and G06-M $+1.81\%$ are largest; the other seven span $-0.96\%$ to $+0.43\%$).
+
+\subsection{Leaderboard distribution and position}
+\label{subsec:leaderboard-dist}
+
+Among all 142 eligible A-board entries \cite{aapisnapshot}, composite speedup bins ($\geq 100$, $[10,100)$, $[3,10)$, $<3\times$) contain \textbf{29, 53, 10, and 50} entries (\textbf{20.4\%, 37.3\%, 7.0\%, 35.2\%}), summing to 142. Quoting ``82 and 50'' omits the 10 entries in $[3,10)$ ($29+53=82$ above $10\times$, $82+10+50=142$). The 50 sub-$3\times$ entries coincide with the 50 entries having train $<10\times$ and infer $<2\times$. High ratios co-occur: of 72 entries with $S_{\mathrm{train}} \geq 100\times$, all 72 have $S_{\mathrm{infer}} \geq 2\times$ and 65 have $S_{\mathrm{infer}} \geq 10\times$, while only 1 entry pairs train $<10\times$ with infer $\geq 10\times$. That joint gain signature points to shared kernel-count/residency restructuring (\secref{sec:beyond}) rather than isolated host tweaks.
+
+Medians are $29.8215\times$ total, $119.3279\times$ train, $8.4967\times$ infer, and 94.71 app points (exact 94.71415). Our 2.9060 ranks 95/142 total (94 strictly above, 47 below; third in the 50-entry sub-$3\times$ group behind 2.9958 and 2.9188), with strict-below fractions of 33.1\% total, 36.6\% train, and 16.9\% infer (33.099/36.620/16.901\% unrounded). App rank is 40/142. Top-10 and rank-20 A-board cutoffs are 136.6015 and 116.6348$\times$; B-board top-10 cutoff is 130.92$\times$ \cite{bboadreport}. Within our boundary, application physics and training headroom were largely realized; reaching upper strata requires crossing the operator graph.
+
+\subsection{Host--device mechanism behind near-parity inference}
+\label{subsec:results-hd-preview}
+
+Why is inference near parity when graph capture works? \figref{fig:host-device} previews matched host versus GPU timing evidence from \code{c1-shim} ($n=100$ profiled steps per arm, eager A versus replay B in one process), analyzed fully in \secref{sec:hostdevice}. Host \code{model\_run} drops sharply under capture, yet A08-S replay GPU windows stay near 0.80--0.86 ms rather than collapsing: replay removes host dispatch, not the execution of 114 kernels. Because host and GPU windows overlap, they are never added.
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics{fig1_host_device_capture.pdf}
+  \caption{Matched \code{profile\_100} host and GPU model means ($n=100$ steps/arm) per pair from \code{c1\_shim.json} (\code{data/host\_device\_capture.csv}). Blue: host \code{model\_run}; vermillion: GPU \code{gpu\_model}; open = eager A, filled = replay B (overlapping windows, never added). Shaded band = A08-S replay GPU-window range 0.803--0.876 ms (0.8033--0.8554 ms for the two A08-S pairs here plus 0.876 ms I0 idle, Sec.).}
+  \label{fig:host-device}
+\end{figure}
+
+

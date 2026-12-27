@@ -1,0 +1,4 @@
+case,natoms,profile_steps,md_step_ms,graph_build_ms,model_host_ms,output_ms,callback_host_total_ms,other_residual_ms,gpu_model_event_ms,gpu_graph_event_ms,model_host_share_of_step_pct,gpu_model_share_of_step_pct,evidence_tier,source_artifact
+A01-S,576,200,1.4059,0.055407051146,0.835864834189,0.362359992564,1.253631877899,0.152268122101,0.89817719847,0.104639199935,59.45407455647,63.886279142872,primary_run_json,c1-infer-eval/pod-export/c1-prof/profile-A01-S/run/c1_profile.json
+A08-S,256,200,1.3025,0.040303435922,0.813873432875,0.308081704974,1.162258573771,0.140241426229,0.879195999801,0.074332600161,62.485484289803,67.500652575905,primary_run_json,c1-infer-eval/pod-export/c1-prof/profile-A08-S/run/c1_profile.json
+A08-L,16384,200,8.9484,0.107547093332,0.874412535131,6.946849983335,7.928809611797,1.019590388203,5.993306808472,0.978283004761,9.771719359114,66.976295298284,primary_run_json,c1-infer-eval/pod-export/c1-profl/profile-l-A08-L/run/c1_profile.json

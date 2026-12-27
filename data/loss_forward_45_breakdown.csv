@@ -1,0 +1,16 @@
+item_range,launch_count,category
+items 1-2: mask cast and sum,2,useful_or_reduce
+items 3-4: reciprocal and mul by 1.0,2,useful_or_reduce
+item 5: force difference,1,useful_or_reduce
+items 6-7: pref_e and pref_f slot multiply,2,useful_or_reduce
+items 8-10: unused inverse-weighted energy branch,3,redundant_compute
+items 11-13: per-frame energy square mean,3,useful_or_reduce
+"items 14-18: per-frame energy squared error times reciprocal atom count (power exponent 1), frame mean, scale by energy prefactor, add to running loss",5,useful_or_reduce
+items 19-21: rmse_e pre-sqrt chain,3,useful_or_reduce
+items 22-25: rmse_e display_if_exist chain,4,display_chain
+items 26-27: unused l2_force_loss branch,2,redundant_compute
+items 28-32: masked force square and dof reduction,5,useful_or_reduce
+items 33-38: has_dof and safe_dof guards,6,guard_branch
+items 39-40: force pref weighting and add,2,useful_or_reduce
+items 41-44: rmse_f display_if_exist chain,4,display_chain
+item 45: final rmse sqrt,1,useful_or_reduce

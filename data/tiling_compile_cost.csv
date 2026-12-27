@@ -1,0 +1,3 @@
+experiment,task,anchor_note,base_ms,opt_ms,compile_base_s,compile_opt_s,cold_base_s,cold_opt_s,in_graph_leaves_base,in_graph_leaves_opt,evidence_tier,source_label
+inductor_tiling_ab_a01_x1off,A01,"X1 OFF non-production anchor (6.008333 -> 5.728333 ms, ratio 1.04888x)",6.008333,5.728333,182.3,246.3,206.19,271.42,462,460,primary,runs/speed/inductor-tiling-ab-20261219/report.md
+inductor_sweep_g06_ref,G06,G06 sweep reference (6.4350 -> 6.066667 ms),6.435,6.066667,177.4,268.7,206,297.8,543,541,primary,runs/speed/inductor-tiling-ab-20261219/report.md (citing inductor-sweep-20261219)

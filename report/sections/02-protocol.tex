@@ -1,0 +1,107 @@
+\section{Official Protocol, Compliance Rules, and Measurement Calibers}
+\label{sec:protocol}
+
+Official speedups count only when a submission passes all timing, precision, symmetry, and ensemble gates simultaneously; failing any hard gate gives \code{eligible=false} and score zero \cite{taskbook}. Root-mean-square error (RMSE) is the error metric throughout. Official receipt ratios and local diagnostic ratios answer different questions and are kept distinct.
+
+\subsection{Training windows, paired rounds, and aggregation}
+\label{subsec:protocol-train}
+
+For each task $t \in \{\mathrm{A01},\mathrm{A08},\mathrm{G06}\}$, four rounds run the \emph{same contestant recipe} on two images \cite{taskbook}: Run1/Run4 use the contestant image and recipe; Run2/Run3 use the official locked baseline image and recipe via the official read-only baseline script, not the contestant's \code{run\_train.sh}. Pairing is bidirectional (candidate--baseline AB, baseline--candidate BA). Windows depend on \code{numb\_steps} $=N$:
+\begin{itemize}
+  \item \textbf{Standard ($N \geq 12{,}000$):} 6,000 warmup steps, then $(6000,8000]$, $(8000,10000]$, and $(10000,12000]$, each width $W=2{,}000$. Run2/3/4 receive external \code{SIGTERM} after step 12,000 and checkpoint write; Run1 completes all $N$ steps for hidden-set model testing.
+  \item \textbf{Short recipe ($2{,}000 \leq N < 12{,}000$):} $N$ is a multiple of 100 and windows partition $(N_{\mathrm{warmup}}, N]$ by the official formula
+  \begin{equation}
+    W = \max\!\left(400,\ \left\lfloor \frac{0.6N}{300} \right\rfloor \times 100\right), \qquad N_{\mathrm{warmup}} = N - 3W.
+    \label{eq:shortrecipe}
+  \end{equation}
+  Run2/3/4 finish all $N$ steps without truncation. Equation~\eqnref{eq:shortrecipe} overrides a local helper variant $\max(400,(N\mathbin{//}500)\times100)$ that differs at some multiples of 100.
+\end{itemize}
+
+Static gates require \code{numb\_steps} $\geq 2000$, \code{disp\_freq} $\geq 100$ dividing warmup and window width, \code{save\_freq} $\geq N$, \code{validation\_data.numb\_btch}$=1$, batch size in $1..8$/\code{"auto"}/omitted, and no profiler, TensorBoard, or virial loss. Monotonic timing is cross-checked against \code{train.log} wall-time lines. Full-recipe Run1 hard time gates are 3,655.54 s (A01), 5,807.76 s (A08), and 1,583.79 s (G06); Run2/3/4 per-round caps are $\min(\text{gate},1800\ \mathrm{s})$ \cite{taskbook}. Compilation and capture precede windows (outside window step time) but count toward those wall gates. Training speedups are \cite{taskbook}
+\begin{equation}
+  s_{\mathrm{train},t} = \left( \prod_{k=1}^{3} \sqrt{\frac{T^{\mathrm{base},AB}_{t,k}}{T^{\mathrm{cand},AB}_{t,k}} \cdot \frac{T^{\mathrm{base},BA}_{t,k}}{T^{\mathrm{cand},BA}_{t,k}}} \right)^{1/3}, \qquad
+  S_{\mathrm{train}} = \left( \prod_{t} s_{\mathrm{train},t} \right)^{1/3}.
+  \label{eq:strain}
+\end{equation}
+
+\subsection{Inference timing, gates, and application pre-gate}
+\label{subsec:protocol-infer}
+
+Inference uses fixed \code{pretrained-dev.pt} on nine cases (A01/A08/G06 $\times$ S/M/L) through \code{infer/md.sh} \cite{taskbook,devpackage}. After 2,000 warmup steps the process emits \code{ready} (\code{ready\_timeout\_s}$=600$ s). Timing of \code{controller\_elapsed\_s} runs from evaluator \code{start} to process \code{done} emitted after measure steps and output/disk synchronization. Loading, Ahead-of-Time Inductor (AOTInductor; AOTI in vendor symbols) first compile, and warmup all precede \code{ready} and are unscored; post-\code{start} molecular dynamics (MD) steps, neighbor maintenance during them, device-to-host (D2H) copies, and audit/output disk writes are inside the timed interval \cite{taskbook}. \tabref{tab:infer-protocol} lists per-case baselines and Run1/Run4 candidate time gates (Run2/3/4 time the baseline image).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Official inference timing parameters (\code{data/inference\_baselines.csv} \cite{devpackage}).}
+  \label{tab:infer-protocol}
+  \small
+  \begin{tabular}{@{}l r r r r r@{}}
+    \toprule
+    Case & Atoms & Measure steps & Baseline (s) & Baseline (ms/step) & Time gate (s) \\
+    \midrule
+    A01-S & 576 & 20,000 & 36.1532 & 1.8077 & 54.23 \\
+    A01-M & 1,944 & 20,000 & 44.6671 & 2.2334 & 67.00 \\
+    A01-L & 15,552 & 20,000 & 206.5019 & 10.3251 & 309.75 \\
+    A08-S & 256 & 30,000 & 45.4316 & 1.5144 & 68.15 \\
+    A08-M & 2,048 & 30,000 & 52.4568 & 1.7486 & 78.69 \\
+    A08-L & 16,384 & 10,000 & 78.4507 & 7.8451 & 117.68 \\
+    G06-S & 144 & 30,000 & 42.4299 & 1.4143 & 63.64 \\
+    G06-M & 864 & 30,000 & 42.4507 & 1.4150 & 63.68 \\
+    G06-L & 3,456 & 30,000 & 56.5573 & 1.8852 & 84.84 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Baselines in \tabref{tab:infer-protocol} are calibration means (gates equal $1.5\times$ baseline means), whereas official ratios use paired rounds:
+\begin{equation}
+  s_{\mathrm{infer},i} = \sqrt{\frac{T^{\mathrm{base},AB}_{i}}{T^{\mathrm{cand},AB}_{i}} \cdot \frac{T^{\mathrm{base},BA}_{i}}{T^{\mathrm{cand},BA}_{i}}}, \qquad
+  S_{\mathrm{infer}} = \left( \prod_{i=1}^{9} s_{\mathrm{infer},i} \right)^{1/9}, \qquad
+  S_{\mathrm{total}} = \sqrt{S_{\mathrm{train}} S_{\mathrm{infer}}}.
+  \label{eq:sinfer}
+\end{equation}
+Equation~\eqnref{eq:sinfer} uses all four rounds (never best-of) and geometric means at every aggregation level.
+
+Before GPU timing, three contestant-trained application models are scored on 0--100 scales (offline deliverables plus official Harbor recomputation): A01 CrCoNi short-range order, A08 liquid Ag--Pd structure/diffusion, and G06 InSe thermal conductivity. Unrounded scores must meet A01 $\geq 93$, A08 $\geq 86$, G06 $\geq 98$ or pruning stops evaluation in roughly two minutes without S5000 cards \cite{taskbook}. The displayed application score is their arithmetic mean and does not weight $S_{\mathrm{total}}$. \tabref{tab:fourgates} lists the four inference gate layers; Layer 2 probes the 3D rotation group $\mathrm{SO}(3)$ and permutation invariance, Layer 3 checks microcanonical (NVE) conservation, and timed production runs in a thermostatted canonical (NVT) ensemble.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Four official inference hard-gate layers \cite{taskbook} on one engine \cite{organizernotices}.}
+  \label{tab:fourgates}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}p{1.9cm} p{3.3cm} >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Layer & Check & Key criteria \\
+    \midrule
+    L1: weights and flags & Weight SHA-256, precision flags, finiteness & Hash matches official weights; \code{mudnn\_allow\_tf32=false}; \code{musa\_double\_cast="0"}; finite outputs \\
+    L2: static and symmetry & \code{predict.sh} points; SO(3), permutation, 3\% shear & $|\Delta E|/N \leq 2\times10^{-5}$ eV/atom; $F_{\mathrm{RMSE}} \leq 4\times10^{-5}$ eV/\AA; $F_{\max} \leq 5\times10^{-4}$; $\Delta\sigma \leq 4\times10^{-4}$ GPa; invariances hold \\
+    L3: short NVE & \code{short\_nve}: 256 steps ($\leq$4,000 atoms, G06-L); 128 steps (A01-L, A08-L) & Verlet residual $\leq 10^{-4}$; rebuild at $\mathrm{disp}_0 \geq 0.80$ \AA{} (force response $\geq 10^{-2}$ eV/\AA); step-32 RMSD $\leq 10^{-3}$ \AA{} (max $5\times10^{-3}$); E drift $\leq 5\times10^{-4}$ eV/atom \\
+    L4: audit and oracle & 3-window temperature (4 rounds); random \code{audit\_steps} (Run1/4) & Window mean $T$ within $\pm 15\%$ of target; \code{production\_audit.npz} holds 3 pairs (6 consecutive frames) with authoritative atoms/species/cell; independent FP32 oracle checks E/F/stress and trapezoidal kinematics \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Allowed set, prohibited set, and cache boundary}
+\label{subsec:protocol-allowed}
+
+Organizer rules permit full-parameter fine-tuning of unmodified DPA4C Nano (6 \AA{} cutoff, unchanged depth/channels, 118-element type map) from official weights using graph compilation, operator fusion, \code{MUSAGraph}, GPU neighbor tables, training AMP (automatic mixed precision) within accuracy gates, legal recipe tuning, and static adjacency caching \cite{taskbook,organizernotices}. Recipes must run in the baseline image. Inference reduced precision is restricted to strict compensated fp16x6 (three FP16 splits, six cross-products, FP32 accumulation, FP64 global energy/virial accumulators), with TensorFloat-32 (TF32) and double-cast off. External training data and distillation teachers are forbidden.
+
+The caching boundary is a rule about what depends on weights:
+\begin{itemize}
+  \item \textbf{Allowed static geometry:} \code{edge\_index}, \code{edge\_vec}, \code{edge\_mask}, per-frame ground-truth energy/force labels, and order metadata---pure functions of fixed input coordinates and cells. Our pool stores exactly these fields and nothing else: no $h$, no $J$, no frozen parameters.
+  \item \textbf{Prohibited frozen-trunk / learned-feature caching:} unilaterally freezing backbone/descriptor weights to train only a small head, or caching learned descriptor features $h$, coordinate Jacobians $J$, or equivalent Jacobian bases to skip full forward/backward computation. Pre-check rejected caching of descriptor features plus force Jacobians (or a 62-D coordinate Jacobian basis) under frozen trunks, without consuming quota or cards \cite{organizernotices}.
+  \item \textbf{Prohibited benchmark manipulation:} returning cached \code{warmup} frames; branching on \code{audit\_steps}/step; small substitute boxes or memorized conformations; changing steps, time step, ensemble, or integrator; inference TF32/FP16/bfloat16 (BF16); replacing official or hiding fine-tuned weights; cutting the 6 \AA{} cutoff or dropping neighbors; blocking \code{SIGTERM}; clock or system-hook tampering (\code{LD\_PRELOAD}, \code{sitecustomize.py}, patching \code{time.monotonic}/\code{perf\_counter}/\code{time.time}, replacing shells/interpreters); slowing baseline via \code{--recipe}; invalid tags (\code{:latest}, \code{@sha256:} syntax).
+  \item \textbf{Uniform engine rule:} \code{short\_nve}, perturbation checks, and production timing must run the same engine, precision, and integrator, with no custom backend branching by \code{mode}, warmup/measure steps, or atom whitelist \cite{organizernotices}. Gradient buffers must also pass distinct-storage cold audits. Our final candidate runs the vendor inference engine uniformly on every path, explaining why $S_{\mathrm{infer}}$ stays near 1 despite working experimental capture (\secref{sec:hostdevice}).
+\end{itemize}
+
+\subsection{Local measurement calibers}
+\label{subsec:protocol-calibers}
+
+Five conventions govern local numbers:
+\begin{enumerate}
+  \item \textbf{Constants vs.\ measured baselines.} Starter constants 43.709/39.215/40.240 ms for A01/A08/G06 are calibration means \cite{devpackage}; Run2/3 run the contestant recipe, giving field baselines 35.0633 ms on A08 ($-10.59\%$) and 36.9933 ms on G06 ($-8.07\%$). Starter constant divided by official ratio is labeled \emph{implied}.
+  \item \textbf{Statistic and batch.} Window means average $(6000,12000]$ block wall times (60 $\times$ 100-step blocks at \code{disp\_freq}$=100$ or 6 $\times$ 1,000-step at 1{,}000, same 6,000-step mean). Phase probes use p50 ($>200$ steps). A01 b4 (4 frames/step) and b1 (1) never mix.
+  \item \textbf{Fidelity vs.\ speed ratios.} \code{ratio\_e}/\code{ratio\_f} compare energy/force RMSE: $\approx 1$ means fidelity and $\leq 1.01$ is the project band. Energy RMSE spans 12--17\% across seeds while same-seed paired differences are tiny, so fidelity is seed-paired.
+  \item \textbf{Two launch calibers.} \emph{In-graph leaf census} counts captured leaves including Triton kernels; \emph{median ATen leaves} counts leaves of ATen (PyTorch's C++ tensor library) over full captures (stable payload metric). Labels never mix them.
+  \item \textbf{Pre-registration and evidence tiers.} STOP gates/budgets were fixed in advance; adoption uses marginal gain $\geq 1.03\times$ given enabled components. Comparisons are same-Pod unless marked cross-Pod with drift. Entries whose worktree run directories were later removed are marked ``as archived in the tuning handbook (secondary compilation)'' (\emph{Sec.}); others are verified against retained primary JSON/reports (\emph{primary}).
+\end{enumerate}
+
+\FloatBarrier

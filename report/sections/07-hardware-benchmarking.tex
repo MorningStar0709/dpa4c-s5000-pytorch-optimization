@@ -1,0 +1,89 @@
+\section{Hardware Microbenchmarks and Stack-Floor Methodology}
+\label{sec:hardware}
+
+MTT S5000 silicon delivers high large-matrix tensor throughput and streaming bandwidth, yet DPA4C Nano's narrow GEMMs and atomic scatter/gather operators harvest little of either through library and compiler calls. Separating hardware microbenchmark peaks from operator-realized throughput prevents mistaking framework floors for silicon limits. Measurements below ran on MTT S5000 in the competition image (\code{torch 2.9.0}, \code{torch\_musa 2.9.0+0680da1}).
+
+\subsection{Compute and bandwidth anchors}
+\label{subsec:hw-peaks}
+
+\figref{fig:hardware} pairs compute throughput (panel a, TFLOPS, log axis) with bandwidth (panel b, GB/s, linear from 0). Scaled dot-product attention (SDPA) is shown as an example of a fast fused tensor-pipe kernel on this stack that DPA4C Nano's graph does not call.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{fig3_hardware_anchors.pdf}
+  \caption{Hardware peaks versus DPA4C operator realization (\code{data/hardware\_anchors.csv}, \code{data/skinny\_gemm\_r6.csv}). (a) TFLOPS log axis: blue circles FP32 (strict, TF32/AMP/double-cast off), vermillion diamonds FP16. (b) GB/s linear from 0: filled markers direct measurements (Triad 1366.96 labeled 1367; \code{\_affine\_0} 1332), open marker B6 model-derived estimate ($\sim$444).}
+  \label{fig:hardware}
+\end{figure}
+
+Strict FP32 GEMM reached \textbf{22.74 TFLOPS} ($n=4096$, 6.0432 ms) and \textbf{22.94 TFLOPS} ($n=8192$, 47.929 ms) (15 warmup + 20 event-trial medians, TF32/AMP/double-cast off)---within $-1.7\%$ and $-0.9\%$ of official health-check 23.14 TFLOPS. Large-square FP16 GEMM hit \textbf{311.64 TFLOPS} ($n=4096$, 0.441 ms) and \textbf{308.29 TFLOPS} ($n=8192$, 3.5665 ms), about $13.7\times$ FP32. SDPA FP16 at \code{1x32x1024x128} reached \textbf{179.7 TFLOPS} in \textbf{0.096 ms} (vs.\ 0.151 ms / 57.1 TFLOPS on a local RTX 5090 Laptop with backend selection not split), but DPA4C Nano's graph uses no attention blocks. Over a 90 s sustained $n=8192$ FP32 run, all ten 10 s buckets measured \textbf{22.94 TFLOPS} across \textbf{1,876} calls (\textbf{0.0\%} throughput decay; \code{data/sustained\_gemm.csv}). Containers lack \code{mthreads-gmi} and \code{musa\_runtime\_version} readouts for clock, power, and temperature, so the claim is throughput stability only, not thermal/power telemetry.
+
+Double BabelStream reached Copy \textbf{1,265,040}, Mul 1,243,270, Add 1,348,150, Triad \textbf{1,366,960} MB/s ($=1{,}366.96$ GB/s $\approx$1.367 TB/s), and Dot 1,062,270 MB/s (\code{data/babelstream\_kernels.csv}); Triad repeated within $-0.2\%$ across kits (1,369,560 MB/s) and sits near official health-check 1,324.8 GB/s (Sec.). Float Triad (\textbf{1,259,670} MB/s) and float Copy (\textbf{950,513} MB/s) invert below double (float Mul/Add/Dot 1,003,080 / 1,249,890 / 781,287 MB/s), attributed to \code{musify} port vectorization rather than silicon (primary \code{research-exp-r4-compare-2026-12-21.md}: S5000 led a laptop GPU by 1.39--1.68$\times$ on double BabelStream vs.\ 1.07--1.51$\times$ on float). Double Triad is our bandwidth anchor. In A08-L kernels, vendor \code{\_affine\_0} reaches \textbf{1.33 TB/s} (1,332 GB/s in table from 0.0998 ms measured kernel time and 140 B/edge traffic model over 949,818 edges $= 1{,}332.4$ GB/s) and simple \code{gate} 969 GB/s, whereas muBLAS \code{mm\_1} (16$\rightarrow$48) and \code{mm\_2} (24$\rightarrow$8) hit only 342 and 592 GB/s and the 11-launch edge-front segment averages \textbf{$\sim$444 GB/s estimated} (B6 traffic model divided by measured 2.4755 ms segment GPU time, 41.2\% of A08-L GPU window).
+
+\tabref{tab:hw-extra} lists launch and memory anchors. Two hygiene notes matter. Source aliasing changes byte models: a 256 MiB \code{add(x,x,out=y)} gave 1,969.8 GB/s at 3 passes counted, or $\sim$1,313 GB/s if read once (Sec.\ arithmetic note on R5 table). R5's single un-warmed \code{sum} (0.1 GB/s) is a cold-start artifact discarded in favor of warmed R6 \code{sum} (5 warmups). And on neighbor aggregation ($N=16{,}384$, $E=949{,}818$, $F=96$, int32 indices, $E/N \approx 58$ with high atomic conflicts), \code{gather} (0.65038 ms) plus \code{index\_add} (0.62494 ms) sums to 1.27532 ms (same-trial pair 1.26140 ms, 867.4 GB/s), or \textbf{858.0 GB/s} under R3's byte model ($3EF\times4 = 1{,}094{,}190{,}336$ B). A local RTX 5090 Laptop got 1.273 ms / 859 GB/s---tied---so S5000's 1.37 TB/s stream advantage vanishes on random 32B-sector gather and atomic contention ($858.0/1366.96 \approx 62.8\%$ of S5000's measured 1{,}366.96 GB/s Triad peak vs.\ $859/896 \approx 95.9\%$ of the reference laptop's 896 GB/s nominal stream peak, R6).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Additional R5/R6 anchors (\code{data/hardware\_anchors.csv}; decimal GB/s).}
+  \label{tab:hw-extra}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}p{4.4cm} p{3.4cm} >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Anchor & Measured value(s) & Protocol / interpretation \\
+    \midrule
+    \code{add(1024)} event time & 8.0 \textmu s p50 / 8.32 p95 & $n=200$ per-call samples; eager floor, not in-graph \\
+    \code{add(4M)} event time & 32.0 \textmu s p50 / 33.08 p95 & $n=200$ samples; mid-size launch + execution \\
+    Edge \code{sum} / \code{fill\_} & 0.28410 / 0.27360 ms & Read 1,283.8 GB/s (93.9\%) / write 1,333.1 (97.5\%) of peak \\
+    Edge \code{copy\_} (2 passes) & 0.55734 ms / 1,308.8 GB/s & 364,730,112 B tensor ($\approx$365 MB); 5 warmups; ideal 1 pass 267 \textmu s \\
+    Gather + \code{index\_add} & 0.65038 / 0.62494 ms & Separate medians; sum 1.27532 ms at 858.0 GB/s \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Skinny GEMMs, fp16x6, and the training TF32 wall}
+\label{subsec:skinny-fp16}
+
+On R2's DPA4C GEMM shapes ($K,N \leq 96$; 48 unique shapes, 17 weighted calls/step, 200 event trials; \code{data/fp16x6\_summary.csv}), weighted median \emph{time ratio} $t_{\mathrm{FP16}}/t_{\mathrm{FP32}}$ spans \textbf{0.9017--1.1553} (rounded 0.90--1.16): only A08-L is below 1 (0.9017), while A08-S/M and G06-S are 1.0593/1.0873 and 1.1553 (\tabref{tab:fp16x6-table}). Corresponding \emph{speedups} $t_{\mathrm{FP32}}/t_{\mathrm{FP16}}$ span \textbf{0.8656--1.1091} ($0.87$--$1.11\times$): 13.4\% slower to 10.9\% faster. ``0.90--1.16$\times$'' is a \emph{time} ratio, not speedup.
+
+Three R6 skinny shapes reached FP16 \textbf{3.86}, \textbf{11.49}, and \textbf{2.18 TFLOPS} (plotted in \figref{fig:hardware}a with FP32 2.20/7.39/1.67 TFLOPS; exact ms in \code{data/skinny\_gemm\_r6.csv}; 5 warmup, 10 trials). FP16 per-shape speedups are 1.75, 1.55, and 1.31$\times$, yet realized rates sit 27 to 143 times \emph{below} the 311.64 TFLOPS large-matrix FP16 peak ($311.64/11.49=27.1$, $311.64/2.18=143.0$). Narrow shapes and launch overhead dominate (muBLAS calls only, not in-kernel WMMA; \secref{sec:beyond}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Weighted 17-GEMM median times and time ratios (\code{data/fp16x6\_summary.csv}). Ratios are candidate/FP32 \emph{time} (lower better). Official fp16x6 gate $t_{x6}/t_{32} \leq 0.8$ fails on all cases.}
+  \label{tab:fp16x6-table}
+  \footnotesize
+  \begin{tabular}{@{}l r r r r r r@{}}
+    \toprule
+    Case & FP32 (ms) & FP16 (ms) & fp16x6 (ms) & $t_{16}/t_{32}$ & $t_{x6}/t_{32}$ & $6t_{16}/t_{32}$ \\
+    \midrule
+    A08-S & 0.2848 & 0.3017 & 7.7183 & 1.0593 & 27.10 & 6.36 \\
+    A08-M & 0.3987 & 0.4335 & 8.2957 & 1.0873 & 20.81 & 6.52 \\
+    A08-L & 1.6088 & 1.4506 & 18.3982 & 0.9017 & 11.44 & 5.41 \\
+    G06-S & 0.2740 & 0.3165 & 7.7258 & 1.1553 & 28.20 & 6.93 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Officially permitted strict fp16x6 inference \cite{organizernotices} is even slower through library GEMMs (\tabref{tab:fp16x6-table}): full fp16x6 time ratios are \textbf{11.44--28.20} (rounded 11--28$\times$; means 11.57--28.35) vs.\ the $\leq 0.8$ gate. Splitting alone takes 33.0--41.8\% of full fp16x6 time, and even an idealized $6\times$ plain FP16 GEMM with zero split/add cost (last column) is 5.41--6.93$\times$ FP32 time.
+
+Training TF32 is rule-permitted but image-blocked. Although \code{mudnn.allow\_tf32} and \code{musa\_matmul\_allow\_tf32} exist (\code{is\_tf32\_supported()=True}), the image zero-router guard checks bootstrap precision (\code{mudnn\_allow\_tf32=false}) every forward: post-bootstrap flips raise \code{RuntimeError: MUSA precision policy changed after bootstrap} and pre-bootstrap env overrides fail wrapper exit code 3 (primary \code{research-exp-c-mp-2026-12-21.md}). Published DPA4 CUDA TF32/BF16 gains (1.82$\times$ TF32, 3.1$\times$ BF16 AMP vs.\ 1.61$\times$ compiled FP32 \cite{li2026dpa4}) came from other GPUs/shapes and do not transfer.
+
+\subsection{Methodological Note: Stack Floors Are Not Hardware Bounds}
+\label{subsec:stack-floors}
+
+Microbenchmark anchors are exact for their shapes, but promoting them to hardware bounds requires three checks:
+
+\paragraph{1. Align shapes with official training frames.} Build FLOP and byte floors from the \emph{timed} phase's tensors, not inference cells. Direct shape census of official training archives gives per-frame atom counts:
+\begin{itemize}
+  \item \textbf{A01:} \textbf{72} and \textbf{108} atoms (4 systems: 2 train + 2 validation, 1,113 frames);
+  \item \textbf{A08:} \textbf{1--12} atoms (40 systems, mode 6, frame-weighted mean 3.89, 625 frames; also in task spec \cite{taskbook});
+  \item \textbf{G06:} \textbf{36}, \textbf{64}, and \textbf{144} atoms (6 systems: 3 train + 3 validation, 918 frames).
+\end{itemize}
+Starter batch sizes are 1/1/2 (contestant recipes may use b4 or b1 V4), while inference spans up to 16,384 atoms---specifically \textbf{2,048} on A08-M and \textbf{16,384} on A08-L (\tabref{tab:infer-protocol}). A FLOP floor from A08-M forward+backward GEMMs (1.889 GFLOP giving idealized $1.889/23.14\ \mathrm{TFLOPS} \approx 82$ \textmu s at 100\% strict FP32 peak on GEMM alone) or an aggregation floor from A08-L ($N=16{,}384$, $E=949{,}818$, 1.27532 ms) sizes tensors two to three orders of magnitude larger than A08's 1--12 atom training frames. CPU-only shape/batch checks build models from actual frames and show why a 40 ms starter step on 1--12 atoms is mostly fixed overhead.
+
+\paragraph{2. Kernel-count bounds bind to graph implementation.} Products $N_{\mathrm{kernels}}\times\bar{t}_{\mathrm{kernel}}$---such as \textbf{398 in-graph training leaves} times $\sim$10 \textmu s $\approx$ 4 ms---bound \emph{that graph on that compiler/runtime stack}. Changing kernel count (398 leaves to 3--5) changes the bound itself. Keep instrumentation calibers consistent too: clean A08-S replay averages $0.8033\ \mathrm{ms}/114 = 7.05$ \textmu s per kernel, whereas per-launch event probes gave 11.95 \textmu s median and $\sim$1.42 ms window. Combining instrumented per-kernel assumptions with uninstrumented targets without scaling produced an inconsistent sensitivity floor corrected in an archived probe erratum. Label every floor as ``graph $G$ on stack $S$ has floor $F$ on window $W$'' so it stays true under better fusion.
+
+\paragraph{3. State intermediate residency assumptions.} Traffic floors $V/\mathrm{BW}_{\mathrm{HBM}}$---such as a \textbf{365 MB} edge tensor (exact 364,730,112 B) taking 284.10 \textmu s on warmed \code{sum} or 266.8 \textmu s ideal at 1.367 TB/s---hold \emph{only if that intermediate is materialized in HBM}. Fused kernels keeping edge tiles in registers or shared memory never write it to HBM, eliminating both write and read while computing every element. Feasibility is set by registers/shared memory and occupancy: pair traffic models with compiled \code{n\_regs} and \code{n\_spills}. Our N14 kernel spilled 970 registers and increased traffic instead of removing it; zero-spill tiling keeps data on chip. Stating residency assumptions and measured spills turns a presumed hardware impossibility into a property of one kernel schedule.
+
+\paragraph{Baseline-anchor discipline.} Starter constants diverge from field Run2/3 baselines (\secref{subsec:protocol-calibers}; \code{data/baseline\_anchor\_drift.csv}). Field paired ratio means were $8.3305\times$ (mean of node ratios 8.2703/8.3908) vs.\ constant-anchored shadow $9.0011\times$ ($-7.45\%$) on A08, and $5.6364\times$ (5.6636/5.6185/5.6271, range 0.80\%) vs.\ $6.1435\times$ ($-8.25\%$) on G06, while candidate speeds moved only $-3.39\%$ and $+0.20\%$. Mean of ratios (8.3305) also differs slightly from ratio of means ($35.0633/4.2092=8.3300$). Use same-round paired baselines and label starter-constant ratios as implied.
+
+\FloatBarrier

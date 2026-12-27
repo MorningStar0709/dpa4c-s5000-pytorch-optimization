@@ -1,0 +1,69 @@
+% Framework-level training stack on PyTorch / torch_musa (Section 4).
+% Native TikZ, pure English, no math formulas inside nodes or labels.
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >=Latex,
+  region/.style={rounded corners=4pt, line width=0.8pt},
+  hostbox/.style={rectangle, rounded corners=2pt, draw=blue!55!black, fill=blue!6,
+                  line width=0.7pt, align=center, text width=5.1cm, minimum height=1.35cm,
+                  inner sep=3pt, font=\footnotesize, line width=0.7pt},
+  devbox/.style={rectangle, rounded corners=2pt, draw=teal!55!black, fill=teal!7,
+                 line width=0.7pt, align=center, text width=7.4cm, minimum height=1.35cm,
+                 inner sep=3pt, font=\footnotesize},
+  scopebox/.style={rectangle, rounded corners=2pt, draw=orange!70!black, fill=orange!8,
+                   dashed, line width=0.8pt, align=center, text width=5.1cm, minimum height=1.35cm,
+                   inner sep=3pt, font=\footnotesize},
+  flow/.style={->, line width=0.8pt, draw=black!75},
+  vlabel/.style={font=\footnotesize, inner sep=0.5pt, text=black!80},
+  hlabel/.style={font=\footnotesize, inner sep=0.5pt, text=black!85}
+]
+
+% Region containers (Host x: 0.0..6.0, channel 6.0..7.4, Device x: 7.4..15.6)
+\draw[region, draw=blue!45!black, fill=blue!2] (0.0,0.30) rectangle (6.0,9.05);
+\draw[region, draw=teal!50!black, fill=teal!2] (7.4,0.30) rectangle (15.6,9.05);
+
+\node[font=\small\bfseries, text=blue!40!black] at (3.00,8.70) {Host: CPU / Python};
+\node[font=\small\bfseries, text=teal!40!black] at (11.50,8.70) {Device: MTT S5000 GPU (MUSA, HBM)};
+
+% Lane centers 7.30 / 5.35 / 3.40 / 1.45 (spacing 1.95 cm; box height ~1.45 cm -> >=0.50 cm gaps)
+\node[hostbox] (H1) at (3.00,7.30)
+  {\textbf{Pool control and sampler}\\frame IDs and order metadata\\official bucket plan unchanged};
+\node[devbox] (D1) at (11.50,7.30)
+  {\textbf{HBM-resident static pool (L1)}\\edge\_index, edge\_vec, edge\_mask + E/F labels\\A01 1149.5 MiB; G06 169.6 MiB (no h, no J)};
+
+\node[hostbox] (H2) at (3.00,5.35)
+  {\textbf{Batch orchestration (L1)}\\4-lane gather + compose dispatch\\outside the captured graph};
+\node[devbox] (D2) at (11.50,5.35)
+  {\textbf{Static-shape gather and compose}\\writes fixed device input buffers\\overlaps L2 preload capability};
+
+\node[hostbox] (H3) at (3.00,3.40)
+  {\textbf{Guard and replay driver}\\CaptureLease guard + lease replay\\host guard before GPU submission};
+\node[devbox] (D3) at (11.50,3.40)
+  {\textbf{Captured F6 training graph}\\X7 split-K + descriptor + fitting\\L7 flags and L8 seeds at compile time};
+
+\node[scopebox] (H4) at (3.00,1.45)
+  {\textbf{Scope boundary}\\No .mu or MUSA C++ kernels\\No whole-engine rewrite};
+
+\node[devbox] (D4) at (11.50,1.45)
+  {\textbf{EnergyLoss fusion (L6)}\\autograd.Function + 2 Triton FP64 kernels\\loss 45 to 7; backward share 18 to 5};
+
+% Horizontal cross-boundary arrows (labels centered in channel x = 6.7)
+\draw[flow] (H1.east) -- (D1.west);
+\node[hlabel] at (6.70,7.55) {IDs};
+\draw[flow] (H2.east) -- (D2.west);
+\node[hlabel] at (6.70,5.60) {call};
+\draw[flow] (H3.east) -- (D3.west);
+\node[hlabel] at (6.70,3.65) {replay};
+\draw[flow, dashed, draw=orange!70!black] (D4.west) -- (H4.east);
+\node[hlabel] at (6.70,1.70) {Triton};
+
+% Vertical flow arrows in Device column (labels beside shafts in 0.50 cm open bands)
+\draw[flow] (D1.south) -- (D2.north) node[midway, right=3pt, vlabel] {static rows};
+\draw[flow] (D2.south) -- (D3.north) node[midway, right=3pt, vlabel] {fixed inputs};
+\draw[flow] (D3.south) -- (D4.north) node[midway, right=3pt, vlabel] {E, F outputs};
+
+% Vertical flow arrows in Host column
+\draw[flow] (H1.south) -- (H2.north) node[midway, right=3pt, vlabel] {bucket IDs};
+\draw[flow] (H2.south) -- (H3.north) node[midway, right=3pt, vlabel] {buffers};
+
+\end{tikzpicture}

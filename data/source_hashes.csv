@@ -1,0 +1,6 @@
+artifact_key,description,sha256,bytes
+official_final_report_pdf,2026-12-24 official final competition report PDF,da604f7fabda9de6c08affdb212e8ee8915c9c3a8660da38c990d70f07e595c2,2615397
+task_instruction_r3,Official task instruction.md (task package r3 v1),e625d3944d8fb90970c806b93b97ed6b0de865839ebb9cd69abe25f38e1c9ca0,60463
+train_timing_config,Official training timing-config.json,b91969d08f0800361814d0fe81103d5b44526012918cc7661d39d33a0eed7c74,1786
+infer_timing_config,Official inference timing-config.json,13d1db158ea1424173c0a1fde55d5711a15c44489ed673f9b9fc463edb5f99f9,2821
+leaderboard_20261223_snapshot,Public leaderboard API snapshot 2026-12-23 (142 eligible A-board entries),a2b899b441ff7bbe90711f4c0333a04433dbbce04e42b120a45477593dc9d242,110921

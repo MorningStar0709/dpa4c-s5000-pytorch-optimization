@@ -1,0 +1,134 @@
+\section{Framework-Level Levers and Incremental Composition (L1--L8)}
+\label{sec:levers}
+
+Framework-level gains on MTT S5000 come from static residency (removing per-step neighbor assembly), fused operators inside the graph, and better kernel tile configurations. Here L1--L8 are our lever IDs (distinct from inference protocol gates L1--L4 in \tabref{tab:fourgates}); L5 is an inference capture lever analyzed in \secref{sec:hostdevice} and \secref{sec:negative} and left unintegrated. Adoption uses marginal gain $\geq 1.03\times$ over enabled components, never blind multiplication. \diagref{fig:our-stack} maps the stack. \textbf{Final adoption:} L1 pool+X7 (L2 overlaps L1, not stacked), an A08-only guard fast path from L3 (\code{h1b\_fast\_guard}, default on A08; A01/G06 keep the official guard), L6 on all tasks, L7 on A01/G06, and L8 on G06; L4, L5, and the early pre-stamp L3 slim-guard variant (\code{slim\_guard}) were not adopted. F6 is the official bucketed training graph-capture overlay in the locked image (\code{CaptureLease} replay, fixed bucket plans, compiled lower graphs); X7 is our split-K weight-gradient reduction ($S=32$).
+
+\begin{diagram}[htbp]
+  \centering
+  \input{../diagrams/our_stack.tex}%
+  \caption{Framework-level training stack on PyTorch/\texttt{torch\_musa}: L1 pool residency, out-of-graph compose, official F6 replay with X7/L7/L8 compile-time configs, and L6 Python/Triton loss fusion within the scope boundary.}
+  \label{fig:our-stack}
+\end{diagram}
+
+\subsection{L1, L2, and X7: static geometry residency}
+\label{subsec:l1-l2}
+
+Because training frames are tiny (\secref{subsec:stack-floors}), native step time is dominated by graph assembly and preload misses rather than arithmetic. L1 prefills a resident \code{InputPool} with per-frame \code{edge\_index}, \code{edge\_vec}, \code{edge\_mask}, and ground-truth energy/force labels, then gathers sampled frame IDs over four lanes (\code{gather\_body}) and composes fixed-shape batches outside the captured graph before official bucket update and \code{lease.replay()}. Official F6 bucket layouts and compiled lower graphs are never recaptured. Edge indices and vectors depend only on fixed coordinates and cells, not weights, so caching them leaves full parameter forward/backward computation intact.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Residency and split-K gains (\code{data/lever\_effects.csv}); Gain = base/opt. Sec.\ = secondary compilation from tuning handbook.}
+  \label{tab:l1-l2}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}p{2.8cm} r r r >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Comparison & Base (ms) & Opt (ms) & Gain & Statistic, baseline, and tier \\
+    \midrule
+    L1 pool (A01 b4) & 33.9705 & 20.1452 & 1.6863 & Aligned p50 vs.\ F6; Sec. \\
+    Pool+X7 (G06 b4) & 24.5728 & 6.6550 & 3.6924 & Window mean vs.\ F6-only; primary \\
+    L2 preload (A01 b4) & 35.0239 & 27.9482 & 1.2532 & p50 vs.\ native miss path; Sec. \\
+    L2 preload (G06 b4) & 23.5140 & 17.9910 & 1.3070 & p50 vs.\ native miss path; Sec. \\
+    X7 on pool (A01 b1) & 8.7911 & 6.4206 & 1.3692 & Mean vs.\ pool no-X7; primary \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\tabref{tab:l1-l2} compares different baselines by row. G06's 3.6924 (published 3.692) compares the \emph{combined pool+X7 stack} (v9m) against pre-pool v9b F6-only, not pool alone: over $n=3$ seeds (42/43/44) ordered A42--B42--B43--A43--A44--B44 on one Pod, mean $\pm$ sample SD ($n-1$) is $24.5728 \pm 0.1891$ vs.\ $6.6550 \pm 0.0176$ ms (ranges 1.43\% and 0.50\%; per-seed ratio range 3.6672--3.7082 in \code{data/seed\_level\_step\_times.csv}). A01 L1 is b4 (4 frames/step) while X7 is b1 under recipe V4 (force weight 1, learning rate $2\times10^{-6}$; 1 frame/step, 48k steps) over an existing pool in both arms (v9i without X7 vs.\ v9m with X7 $S=32$), so cross-batch ms values are not comparable; X7's own mean $\pm$ SD is $8.7911 \pm 0.00535$ to $6.4206 \pm 0.00979$ ms (per-seed ratio range 1.36589--1.37137).
+
+L2 (\code{hb\_preload.py}) fills \code{graph\_preload\_cache} misses on dynamic layouts with \code{min\_edges=2}, cutting \code{tap\_forward} p50 from 13.2687 to 6.8426 ms (A01) and 11.8998 to 6.3939 ms (G06) (Sec.), with caches of 283,861,920 B (0.2644 GiB, 6.826 s prewarm) and 36,564,640 B (0.0341 GiB, 5.668 s prewarm) and fail-closed misses (6/11,806 and 4/11,820). Since L1 resident edges bypass those misses, L2 overlaps L1 and is not stacked with it. L1 pool memory is 1,205,361,152 B (1149.522 MiB $\approx$1.12 GiB) on A01 and 177,852,416 B (169.613 MiB) on G06 (Sec.), inside the 60 GiB ledger budget and matching plan ceilings; an earlier 64 MiB declared ceiling against 479.4/93.33 MiB measured was disclosed because the hard gate is 60 GiB, not the plan field.
+
+Fidelity is seed-paired: G06 energy RMSE spans 12.35\% across seeds (SD 0.00621 around mean 0.0959) and force 0.14\%, yet paired differences are $\Delta E = -1.737\times10^{-6}$ and $\Delta F = -3.33\times10^{-9}$ (SD ratios $2.8\times10^{-4}$ and $6.0\times10^{-5}$); A01 X7 has $\Delta E = -3.70\times10^{-6}$ and $\Delta F = 0$ (ratios $8.2\times10^{-5}$ and 0). E/F ratios measure fidelity, never speed.
+
+\subsection{L3: guard fast paths and the training GPU floor}
+\label{subsec:l3-guard}
+Final A08 runs adopt \code{h1b\_fast\_guard} from the L3 guard family: A08's injector calls \code{install()} on import (\code{H1B\_FAST\_GUARD} defaults to 1, other non-0/1 values exit 2), monkeypatching \code{CaptureLease.guard} in process (official overlay files unchanged) with per-step stamp field checks (device, storage pointer, byte count, storage offset, data pointer, shape, stride, dtype, immutable version) and fallback to the official guard on structural anomalies. A01/G06 injectors do not load it and keep the official guard. Adoption rests on A08 wall \textbf{4.4417 $\to$ 3.9375 ms} ($-0.5042$ ms drop, passing the 0.3 ms gate; \code{data/guard\_and\_adam\_ab.csv}, primary); the final 30k A08 summary confirms \code{fast\_guard.installed = true}.
+
+By contrast, \code{slim\_guard} cached key sets and \code{(data\_ptr, \_version, shape, dtype)} tuples, refreshing parameter versions across all leases after optimizer steps. On A08 (steps $>200$) it cut steady p50 3.7705 to 3.4011 ms (1.1086) and replay p50 2.1478 to 1.0614 ms (2.0236; W1--W3 ratios 1.1239/1.1705/1.1142, median 1.1239). Measured before all official \code{stamp()} fields and not rerun afterwards (Sec.), it is plotted in \figref{fig:levers} but \textbf{not in the final submission}. For adopted \code{h1b\_fast\_guard}, four 2,000-step arms (base A1/A2, fast B1/B2) gave fast-minus-base mean differences of E $-1.25\times10^{-7}$ (relative $-3.8\times10^{-6}$) and F $+6.0\times10^{-8}$ (relative $+3.2\times10^{-6}$), far inside the project $\leq 1.01$ ratio standard. The pre-registered base-spread form gate (A2$-$A1 spread $1.0\times10^{-8}$ E, $6.0\times10^{-8}$ F) placed E outside base spread and F on its boundary (record retained); adoption was ruled PASS under $\leq 1.01$.
+
+Host cuts pay off only above the training GPU floor. Measuring per-step GPU event spans (\code{e0} after guard before \code{graph.replay()}, \code{e1} after replay, \code{e2} after optimizer, read after final synchronize) explains every guard/optimizer result in \code{data/guard\_and\_adam\_ab.csv} (ms; host and GPU are p50 over steps $>200$, wall is window mean):
+\begin{itemize}
+  \item \textbf{A08 fast guard (adopted, host-exposed):} base host 3.9683 vs.\ GPU 3.7538 (host$>$GPU on 93.4\% of steps); fast guard cuts host to 3.0572 and wall from 4.4417 to 3.9375 ms ($-0.5042$ ms, passing 0.3 ms gate), after which host 3.0572 is below GPU 3.6411 ms so further host cuts stop paying.
+  \item \textbf{A01 fast guard (already GPU-bound):} host 3.8879 to 3.1478 (GPU 4.7290 to 4.6995; host$>$GPU on only 2.9\% of steps); wall moves only 5.4500 to 5.3417 ms ($-0.1083$ ms, below 0.2 ms gate; single AB, no \code{dp test}).
+  \item \textbf{G06 fast guard:} phase host total 4.4530 to 3.6371 while wall moves 6.6292 to 6.6833 ms ($+0.0541$ ms slower) and replay drop is 0.7773 ms against an 0.8 ms STOP gate (NO-GO; probe base host 4.5590 vs.\ GPU 6.2628 ms, host$>$GPU on 1.6\%).
+  \item \textbf{A08 fused Adam (four-arm ABBA, 12k):} optimizer p50 drops 0.6763 to 0.5394 ($-0.1368$ ms) but replay p50 rises 2.2073 to 2.2731 ($+0.0658$ ms), leaving mean wall 4.3800 to 4.3700 ms (0.0100 ms paired drop vs.\ 0.08 ms gate; NO-GO; N16 30k AB likewise stopped at 0.1833 ms vs.\ 0.20 ms).
+\end{itemize}
+Recipe display hooks are another host cost. With \code{disp\_freq}$=100$, embedded validation and \code{.item()} sync leave a 25--34 ms wall-minus-GPU residual per 100-step block ($\sim$0.25--0.34 ms/step). Moving \code{disp\_freq} to 1{,}000 with an RNG-keep hook kept 2000/2000 frame IDs SHA-identical and cut same-Pod steps from 6.3583 to 6.1431 ms on G06 ($-0.2153$ ms, $-3.39\%$) and 3.9750 to 3.7569 ms on A08 ($-0.2181$ ms, $-5.49\%$) (primary \code{dispfreq-rngkeep-20261218}); cross-process \code{dp test} values differed by $10^{-8}$--$1.7\times10^{-6}$ (MUSA cross-process noise, not bitwise identity). \code{disp\_freq}$=1000$ divides 6,000 and 2,000 and satisfies static gates.
+
+\subsection{L6 and L7: loss fusion and Inductor tiling}
+\label{subsec:l6-l7}
+
+Vendor eager FP64 \code{EnergyLoss.call} emits 45 forward launches partitioning disjointly into \textbf{26} surviving reductions/weighting, \textbf{5} dead branches, \textbf{8} \code{display\_if\_exist} display launches, and \textbf{6} 0-D guards ($26+5+8+6=45$; \code{data/loss\_forward\_45\_breakdown.csv}), plus 18 loss-backward launches in isolation. L6 replaces them with a custom \code{autograd.Function} and \textbf{2 Triton FP64 kernels} (forward and backward, \code{grid=(1,)}, constant \code{NF}/\code{NLOC}/\code{BLOCK}): forward writes \code{loss}/\code{rmse}/\code{rmse\_e}/\code{rmse\_f}/\code{inv}/\code{dof} in one pass; backward writes \code{grad\_E} and \code{grad\_F}. \code{LossSlots} \code{pref\_e}/\code{pref\_f} stay external 0-D leaves updated per learning rate, display semantics are kept, and an eligibility guard fails closed to original loss with \code{STATS['fallback']} accounting. Semantics follow Pod image \code{ener.py} (\code{deepmd 3.1.2.dev0+g38dfe2b}, no \code{symm\_virial} or empty-frame guard), which differs from repository vendor source and must be re-checked on image rebuild.
+
+Pretests showed \code{grad\_energy}, \code{grad\_force}, \code{rmse\_e}, \code{rmse\_f} bitwise identical and \code{loss}/\code{rmse} within 1 unit in the last place (ULP) (max relative difference $1.47\times10^{-16}$ and $1.28\times10^{-16}$), with bitwise-identical replay (\code{data/loss\_pretest\_summary.csv}). Standalone probes gave window gains of 1.0471 on G06 (6.405 to 6.116667 ms) and 1.0581 on A08 (3.886667 to 3.673333 ms); an A01 X1-OFF probe (6.03 to 5.738333 ms, 1.0508) sat on an anchor 17--19\% slower than X1-ON production (5.05--5.15 ms) and was not transferred to payload estimates.
+
+\begin{table}[htbp]
+  \centering
+  \caption{L6 launch counts by caliber (\code{data/launch\_census.csv}); Net = Fused $-$ Base; calibers are never mixed.}
+  \label{tab:launch-calibers}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}p{3.2cm} r r r >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Caliber and scope & Base & Fused & Net & Note \\
+    \midrule
+    Closure fwd leaves & 45 & 7 & $-38$ & Isolated loss closure pretest C \\
+    Closure bwd share & 18 & 5 & $-13$ & Same isolated closure \\
+    Closure total & 63 & 12 & $-51$ & $-38$ plus $-13$ \\
+    Probe step G06 & 503 & 452 & $-51$ & Loss 45$\rightarrow$7, bwd 244$\rightarrow$231 \\
+    Probe step A08 & 221 & 170 & $-51$ & 8/9 full captures (9th counted extra Triton) \\
+    Probe step A01 & 231 & 180 & $-51$ & X1-OFF probe; bwd 157$\rightarrow$144 \\
+    Median ATen A01 & 225 & 172 & $-53$ & Payload median ATen leaves (X1 ON) \\
+    Median ATen A08 & 221 & 168 & $-53$ & Stable ATen-only metric (X1 OFF) \\
+    Median ATen G06 & 312 & 259 & $-53$ & Tiling alone leaves ATen count unchanged \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\tabref{tab:launch-calibers} reconciles $-51$ and $-53$ exactly via \code{data/payload\_phase\_leaves.csv}: in clean steady full captures, total leaves including Triton drop by 51 on every task (A01 $225\rightarrow174$, A08 $221\rightarrow170$, G06 $312\rightarrow261$; G06's 503 row counts a larger bucket graph while loss $45\rightarrow7$ is bucket-invariant). Forward loss ATen leaves drop 45 to 6 ($-39$) plus 1 Triton ($-38$ total); backward ATen drops by 14 plus 1 Triton ($-13$ total). Hence $\Delta_{\mathrm{ATen}} = -53$ while $\Delta_{\mathrm{total}} = -53 + 2 = -51$, the $+2$ being the two Triton kernels outside ATen counts. First full captures sometimes counted extra Inductor Triton kernels (total leaf spikes to 367 or 452), which is why median ATen leaves is the stable payload metric.
+
+L7 overrides image Inductor \code{max\_fusion\_size} from 16 to \textbf{64} and sets \code{triton.max\_tiles}$=2$, \code{prefer\_nd\_tiling}, \code{tile\_reductions}, and \code{persistent\_reductions} (True), re-applied at \code{compile\_fx}, \code{Scheduler}, and \code{torch.compile} entry points. Gains come from tiling and persistent reduction codegen, not fewer ATen launches (ATen leaves stay 225/221/312).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Payload speed ratios (\code{data/lever\_effects.csv}): solo and marginal increments given the other lever. `---' = not run; raw ms in Appendix \tabref{tab:payload-matrix-full}.}
+  \label{tab:payload-increments}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}p{2.9cm} r r r r >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Task and anchor & L6 solo & L7 solo & L6 given L7 & L7 given L6 & Decision \\
+    \midrule
+    A01 r1 (Pod A) & 1.0525 & 1.0254 & 1.0812 & 1.0534 & Both ON (X1 on) \\
+    A01 r2 (Pod D) & 1.0613 & --- & --- & 1.0484 & Increment reproduces (X1 on) \\
+    A08 (Pod B) & 1.0674 & 1.0053 & 1.0698 & 1.0076 & L6 only (L7 OFF) \\
+    G06 (Pods A/C) & 1.0537$^{\mathrm{a}}$ & 1.0664$^{\mathrm{b}}$ & 1.0473$^{\mathrm{b}}$ & 1.0660$^{\mathrm{c}}$ & Both ON; footnotes \\
+    \bottomrule
+  \end{tabularx}
+  \begin{minipage}{\textwidth}\footnotesize
+    $^{\mathrm{a}}$Same-Pod Pod A 6.215 to 5.898333 ms (published 1.053688). $^{\mathrm{b}}$Same-Pod Pod C base 6.18, tiling 5.795, both 5.533333 ms. $^{\mathrm{c}}$\textbf{Cross-Pod}: Pod A \code{+loss} (5.898333) over Pod C \code{+both} (5.533333); base drift $-0.56\%$ (6.215 to 6.18 ms). Same-Pod solo 1.0664 ($-6.23\%$) corroborates.
+  \end{minipage}
+\end{table}
+
+In \tabref{tab:payload-increments}, A01 tiling earns adoption via its increment over loss despite solo $<1.03$; A08 tiling stays off (only 0.75\% gain over loss alone at 3.773333 to 3.535 ms). Adopted per-task ratios over base are 1.1087 (A01 r1; 1.1126 r2), 1.0674 (A08), and 1.1169 (G06): three-task GM \textbf{1.0974} (1.0987 with r2), with cold admission pass, empty fallbacks, and E/F ratios 0.999991--1.00005. \figref{fig:levers} plots independent rows without implying multiplication.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics{fig2_lever_effects.pdf}
+  \caption{Measured lever speedups over each row's stated baseline (log scale, dashed line at 1). Brackets are min--max per-seed ratios across $n=3$ seeds (not SD/CI). L2 overlaps L1 (not additive); G06 L7 increment is cross-Pod ($-0.56\%$ drift); vermillion fails the 1.03 gate; asterisked rows are secondary compilation (Sec.); all others are same-Pod primary.}
+  \label{fig:levers}
+\end{figure}
+
+\paragraph{Compile cost and flag fragility.} Dedicated compile measurements (\code{data/tiling\_compile\_cost.csv}, primary) used non-payload anchors: A01 X1-OFF (6.008333 to 5.728333 ms, ratio 1.0489) and G06 sweep (6.435000 to 6.066667 ms, ratio 1.0607). Summed per-graph \code{compile\_total} rose from 182.3 to 246.3 s ($+64.0$ s) and from 177.4 to 268.7 s ($+91.3$ s), distinct from \code{cold\_seconds} spans of 206.19 to 271.42 s and 206.00 to 297.80 s. Production A01 \code{compile\_total} also includes X1 time (Appendix \tabref{tab:payload-matrix-full}). Compilation precedes step 6,000 (hits wall gates, not window ms). Flag combinations are brittle on this image: \code{tile\_reductions = True} alone crashes an A08 dynamic-shape range assertion and \code{max\_tiles = 4} crashes 3D indexing (\secref{sec:negative}), whereas combined \code{max\_tiles = 2} compiles cleanly.
+
+\subsection{L8: offline coordinate descent with pre-seeded AutotuneCache}
+\label{subsec:l8}
+
+Online coordinate descent (CD) failed on G06's cold budget, not window speed: full online CD pushed cold from 297.89 to 1,661.44 s (Run1 lower bound 1,768.71 s before 12k steps vs.\ 1,583.79 s gate; N33), and top-N online filtering on 132 hot kernels exceeded 1,136 s cold lower bound and hit the 1,177 s arm cap (N34). CD runs inside runtime \code{CachingAutotuner.run}, making codegen/runtime key-filtering seams equivalent (N35); matvec decomposition alone gave $-0.18\%$ (N32). L8 runs CD offline and ships \textbf{615} native \code{AutotuneCache} \code{.best\_config} files (\code{found\_by\_coordesc=True}): at runtime \code{check\_autotune\_cache} under the deterministic lock maps hits to \code{configs=[best]} and skips re-tuning---better tile constants for existing generated kernels, with no device kernels written or compiler seams replaced.
+
+One cold-only residual was root-caused: \textbf{175} kernels shared across 4 buckets re-tune once per bucket during cold admission (\textbf{700} CD calls, $\sim$613 s), with \textbf{zero} tuning in timed windows. Launcher restoration (\code{prepare\_for\_pickle}/\code{restore\_after\_unpickle}) bypassed \code{compile\_results}: a patch writing best configs there fired 268 times yet left \code{cd\_calls} at 700. Because strict zero-retune gate g6 failed ($700 \neq 0$), bounded Form B allowed cold-admission re-tuning provided window, fidelity, and official Run1 margins passed.
+
+In the three same-Pod OFF--ON--OFF sandwiches (\code{data/l8\_sandwiches.csv}, primary; per-seed ratios also plotted in \figref{fig:levers}), OFF1/ON/OFF2 window means were \textbf{5.620 / 4.676667 / 5.600 ms} (sandwich 1, b3), \textbf{5.540 / 4.686667 / 5.530 ms} (sandwich 2, b4), and \textbf{5.570 / 4.711667 / 5.556667 ms} (sandwich 3, b4). Time reductions of \textbf{16.64\%, 15.33\%, and 15.31\%} ($100(1-T_{\mathrm{ON}}/\bar{T}_{\mathrm{OFF}})$, distinct from $(\text{ratio}-1)\times100$) give speed ratios \textbf{1.1996, 1.1810, 1.1808} and cold spans of 906.7, 807.5, and 821.4 s. OFF bracket drift was 0.36\%, 0.18\%, 0.24\%; E ratios were 1.00015, 0.999982, 1.000004 and F within $10^{-6}$ of 1; block max/median pause ratios were $\leq$1.016; fallback was empty and cold admission passed 4/4. Run1 times of 1,180.3, 1,086.9, and 1,099.9 s clear 1,583.79 s by margins of 25.5\%, 31.4\%, and 30.5\% (sandwich 1 cold 906.7 s exceeded an internal 900 s sub-target while beating the official Run1 gate by 403.5 s). ON per-bucket leaves fell 220 to 214 from the $-6$ matvec split.
+
+Per-kernel tuning logs (1,063 instances, 613 signatures; indicative \code{do\_bench} with L2 flush outside graph replay), pointwise kernels reached \textbf{1.5538$\times$} aggregate start-to-best speedup (919 instances; 532 above 5\%, 399 above 20\%; best case $6.12\times$ from 0.0529 to 0.0086 ms at 18 registers and 0 spills), versus 1.1263$\times$ on persistent reductions (100) and 1.0927$\times$ on reductions (44). MUSA pointwise heuristics leave large tile headroom.
+
+Adding L8 to v9ad raised official G06 from $6.6600\times$ to $7.8374\times$ and composite from $2.8318\times$ to $2.9060\times$ (\tabref{tab:official-scores}); projected 2.910 was off by $-0.14\%$. Soak over 17 nodes, 4 new seeds, 5 pairings (primary \code{research-exp-h-soak-2026-12-21}, 37/37 pass) gave G06 reductions of 13.9--16.1\%, E/F $\leq$1.000072, and Run1 1,062--1,148 s (margins $\geq$27.5\%). The same soak explains why A08 X1+seed (867 \code{AutotuneCache} seed cache files totaling 182{,}524 B (182.5 KB of cached kernel configs, not random seeds); reductions 7.4--11.0\%, initial sandwich 3.511667 to 3.230 ms or $-8.02\%$) was left out: 12 of 13 fresh A08 Run2/3/4 samples ran 1,447--1,646 s against the 1,800 s cap (worst margin \textbf{8.57\%}; warm-cache 863--930 s is not representative of official cold runs). G06's $\geq$25\% margin makes G06-only activation robust.
+
+\FloatBarrier

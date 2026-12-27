@@ -1,0 +1,58 @@
+\section{Data Provenance Pointer and Complete Payload Matrix}
+\label{app:data}
+
+Every CSV file in \code{data/} is cataloged in \code{data/provenance.md} with field definitions, units, sample sizes, statistical calibers, experiment identifiers, and primary versus secondary evidence tiers. Table~\ref{tab:payload-matrix-full} reports all 19 completed payload-matrix arms from \code{data/payload\_matrix.csv}, supplying raw values behind the ratios in \tabref{tab:payload-increments}. All 19 rows have \code{passed\_core} $=1$, cold admission pass, and empty fallback dictionaries (checked by \code{scripts/audit\_numbers.py}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{All 19 completed payload-matrix arms (\code{data/payload\_matrix.csv}): window mean (ms), E/F RMSE, median ATen leaves, and summed compile time (s).}
+  \label{tab:payload-matrix-full}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}l l l r r r r r@{}}
+    \toprule
+    Task & Config & Pod & Win.\ (ms) & E RMSE & F RMSE & ATen & Comp.\ (s) \\
+    \midrule
+    A01 & base & Pa & 4.8450 & 0.533365 & 0.186344 & 225 & 807.6 \\
+    A01 & base & Pa & 4.8267 & 0.533364 & 0.186343 & 225 & 137.0 \\
+    A01 & both & Pa & 4.3700 & 0.533364 & 0.186343 & 172 & 165.8 \\
+    A01 & loss & Pa & 4.6033 & 0.533363 & 0.186343 & 172 & 141.0 \\
+    A01 & tiling & Pa & 4.7250 & 0.533363 & 0.186343 & 225 & 1010.6 \\
+    G06 & base & Pa & 6.2150 & 0.091066 & 0.076693 & 312 & 183.6 \\
+    G06 & loss & Pa & 5.8983 & 0.091071 & 0.076693 & 259 & 35.4 \\
+    A08 & base & Pb & 3.7733 & 0.028496 & 0.016584 & 221 & 218.1 \\
+    A08 & base & Pb & 3.7567 & 0.028497 & 0.016584 & 221 & 55.9 \\
+    A08 & both & Pb & 3.5083 & 0.028497 & 0.016584 & 168 & 57.4 \\
+    A08 & loss & Pb & 3.5350 & 0.028497 & 0.016584 & 168 & 56.1 \\
+    A08 & tiling & Pb & 3.7533 & 0.028497 & 0.016584 & 221 & 345.4 \\
+    G06 & base & Pc & 6.1800 & 0.091070 & 0.076693 & 312 & 173.5 \\
+    G06 & base & Pc & 6.1817 & 0.091069 & 0.076693 & 312 & 35.6 \\
+    G06 & both & Pc & 5.5333 & 0.091070 & 0.076693 & 259 & 35.8 \\
+    G06 & tiling & Pc & 5.7950 & 0.091070 & 0.076693 & 312 & 269.3 \\
+    A01 & base & Pd & 4.9083 & 0.533362 & 0.186343 & 225 & 726.4 \\
+    A01 & both & Pd & 4.4117 & 0.533363 & 0.186343 & 172 & 953.3 \\
+    A01 & loss & Pd & 4.6250 & 0.533361 & 0.186343 & 172 & 137.9 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Source digests and reproduction}
+Full SHA-256 digests (also in \code{data/source\_hashes.csv}, with byte sizes) verify official artifacts without redistributing official PDFs or image files:
+\begin{itemize}\footnotesize
+  \item Final report PDF: \texttt{da604f7fabda9de6}\allowbreak\texttt{c08affdb212e8ee8}\allowbreak\texttt{915c9c3a8660da38}\allowbreak\texttt{c990d70f07e595c2}
+  \item Task instruction: \texttt{e625d3944d8fb909}\allowbreak\texttt{70c806b93b97ed6b}\allowbreak\texttt{0de865839ebb9cd6}\allowbreak\texttt{9abe25f38e1c9ca0}
+  \item Train config: \texttt{b91969d08f080036}\allowbreak\texttt{1814d0fe81103d5b}\allowbreak\texttt{44526012918cc766}\allowbreak\texttt{1d39d33a0eed7c74}
+  \item Infer config: \texttt{13d1db158ea14241}\allowbreak\texttt{73c0a1fde55d5711}\allowbreak\texttt{a15c44489ed673f9}\allowbreak\texttt{b9fc463edb5f99f9}
+  \item Leaderboard JSON: \texttt{a2b899b441ff7bbe}\allowbreak\texttt{90711f4c0333a044}\allowbreak\texttt{33dbbce04e42b120}\allowbreak\texttt{a45477593dc9d242}
+\end{itemize}
+
+From the repository root (or unpacked source archive root), run:
+\begin{verbatim}
+python3 figures/scripts/make_all_figures.py
+python3 scripts/audit_numbers.py
+python3 scripts/check_public_safety.py
+python3 -m unittest discover -s tests -t .
+make clean && make report
+python3 scripts/build_zenodo_package.py --out dist/zenodo
+\end{verbatim}
+
+\FloatBarrier

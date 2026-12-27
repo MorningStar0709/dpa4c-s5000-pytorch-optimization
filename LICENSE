@@ -1,0 +1,48 @@
+Python scripts, the Makefile, and requirements files are under the MIT License; report text, LaTeX/TikZ sources, figures, curated data, and documentation are under CC BY 4.0.
+
+Dual licensing for this companion archive
+Copyright (c) 2026 Yixiang Zhang
+
+The canonical rule above applies with the exact, non-overlapping file boundaries below.
+Every content, code, build, data, and documentation file belongs to exactly one of the two
+groups (Group A or Group B). The three license/declaration files shipped in this archive
+(LICENSE, LICENSE-MIT, LICENSE-CC-BY-4.0) are also explicitly accounted for below so that
+every single file has one stated status (Group A, Group B, or the dual-license declaration file).
+
+Group A - MIT License (SPDX-License-Identifier: MIT)
+Full license text in LICENSE-MIT (included verbatim in the source ZIP).
+Applies to:
+- All Python source code: figures/scripts/*.py (including figures/scripts/_style.py,
+  make_all_figures.py, fig1_host_device.py, fig2_levers.py, fig3_hardware.py),
+  scripts/*.py (audit_numbers.py, check_public_safety.py, build_zenodo_package.py),
+  and tests/*.py (including tests/__init__.py and tests/test_audit_numbers.py)
+- Build automation and dependency lists: Makefile, requirements.txt, and
+  figures/scripts/requirements.txt
+- Repository-only git ignore configuration: .gitignore (git repository metadata,
+  not shipped in the source ZIP and not uploaded to Zenodo)
+- MIT license text file itself: LICENSE-MIT
+
+Group B - Creative Commons Attribution 4.0 International (CC BY 4.0)
+SPDX-License-Identifier: CC-BY-4.0
+Full legal code in LICENSE-CC-BY-4.0 (included verbatim in the source ZIP).
+Applies to:
+- Report text, tables, and LaTeX typesetting sources: report/main.tex,
+  report/preamble.tex, report/sections/*.tex (sections 01-10 and appendix.tex)
+- Bibliographic entry source: report/references.bib
+- TikZ diagram typesetting source: diagrams/our_stack.tex
+- Figures and visual design: figures/*.pdf and figures/*.png
+- Report PDF document: distributed upload artifact named
+  Zhang_DPA4C_S5000_PyTorch_Report.pdf (compiled inside the repository as report.pdf;
+  the compiled root report.pdf is tracked for offline inspection and is uploaded as
+  the separate PDF artifact, not inside the source ZIP)
+- Curated data and metadata: data/*.csv and metadata/zenodo-metadata.json
+- Documentation prose and reconciliation notes: README.md, metadata/README.md,
+  data/provenance.md, and number_audit.md
+- CC BY 4.0 legal code file itself: LICENSE-CC-BY-4.0
+
+Dual-license declaration file (explicitly separate from Groups A and B):
+- LICENSE: this file itself. It states the canonical rule and the Group A / Group B
+  assignment above and is included in both the repository and the source ZIP.
+
+Neither official organizer PDF/JPG files nor third-party hand-written device kernel
+(.mu) source files are redistributed in this archive.

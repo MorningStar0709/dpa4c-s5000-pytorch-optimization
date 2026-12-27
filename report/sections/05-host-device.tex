@@ -1,0 +1,91 @@
+\section{Host--Device Time Separation and Inference Graph Capture}
+\label{sec:hostdevice}
+
+Graph capture removes host launch cost, not GPU kernel count, and does not convert one-for-one into end-to-end MD step savings. The reason is overlap between host wall intervals and device event windows, plus synchronization waits that absorb early host return. This section establishes non-additive timing calibers on vendor AOTI inference and presents matched pairs from one experiment family.
+
+\subsection{Launch structure and non-additive calibers}
+\label{subsec:launch-anatomy}
+
+A08-S inference (256 atoms, 18,860 bootstrap edges, 73.7 edges/atom) executes \textbf{114 host launches} per model call: \textbf{65} Inductor Triton pointwise/reduction kernels, \textbf{32} vendor-supplied Triton kernels from the official reference graph (not written by us), and \textbf{17} ATen \code{mm\_out} (muBLAS) calls ($65+32+17=114$). By graph segment (\code{data/launch\_structure.csv}), \code{descriptor\_core} holds 64 launches (56.1\%) and \code{edge\_pair\_front}, \code{fitting\_head}, \code{calibration\_readout}, \code{force\_stress\_energy\_tail} hold 16, 14, 14, and 6 ($64+16+14+14+6=114$). A08-L (16,384 atoms, 949,818 edges, 58.0/atom) has 115 launches (66 Inductor Triton, 32 vendor Triton, 17 ATen mm). Launches are spread across the graph.
+
+Vendor \code{c1\_profile.json} records three contiguous, disjoint host intervals: \code{graph\_build} ($t_0$ to $t_i$), \code{model\_host} (AOTI \code{model->run} wall, $t_i$ to $t_m$), and \code{output} (pinned D2H, \code{musaStreamSynchronize}, cast/finite checks, $t_m$ to $t_{\mathrm{end}}$). Their sum plus residual \code{other} (integrator, neighbor bookkeeping, thermostat) equals \code{md\_summary.ms\_per\_step}. \code{gpu\_model} is instead a MUSA event window on the device stream spanning model execution and \emph{overlaps} host intervals: it must never be added to \code{model\_host} or drawn as stacked bars.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Phase profiles in ms ($n=200$ steps/case, \code{data/inference\_phase\_anchors.csv}). Columns graph--other sum to Step; gpu\_model overlaps (never add).}
+  \label{tab:phase-decomp}
+  \footnotesize
+  \begin{tabular}{@{}l r r r r r r r@{}}
+    \toprule
+    Case & Step & graph & host & output & other & gpu\_model & host \% \\
+    \midrule
+    A01-S & 1.4059 & 0.0554 & 0.8359 & 0.3624 & 0.1523 & 0.8982 & 59.5 \\
+    A08-S & 1.3025 & 0.0403 & 0.8139 & 0.3081 & 0.1402 & 0.8792 & 62.5 \\
+    A08-L & 8.9484 & 0.1075 & 0.8744 & 6.9468 & 1.0196 & 5.9933 & 9.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On A08-S, unrounded host intervals sum exactly to 1.302500 ms ($0.040303+0.813873+0.308082+0.140241$). S-tier \code{gpu\_model}/\code{model\_host} ratios are 1.080 (A08-S) and 1.075 (A01-S), confirming concurrent host dispatch and GPU execution. On A08-L, \code{model\_host} is only 9.8\% of step while \code{output} reaches 6.9468 ms (77.6\%) against \code{gpu\_model} 5.9933 ms (67.0\%): \code{output} is mostly host \emph{waiting} on GPU completion, not byte movement (D2H is kilobytes). Graph build is 1.2--3.9\% of step. In a separate clean-run profile anchor, A08-S host \code{model\_run} is \textbf{0.8139 ms} (0.813873 ms; \textbf{7.14 \textmu s/launch}, 7.139 to 3 decimals)---used only as a clean eager reference, never paired with replay runs from different loads.
+
+\subsection{Capture blockers and fixed-capacity shim (L5)}
+\label{subsec:c1-shim-design}
+
+Two blockers prevented capture of stock vendor AOTI inference (fixed in experimental copies; image and vendor files untouched):
+\begin{enumerate}
+  \item \textbf{Per-run allocations:} 90 \code{aoti\_torch\_empty\_strided} calls (plus 10 clones) per \code{run\_impl} were rewritten to \code{c1\_static\_buf}, 90 persistent buffers allocated once in eager warmup outside capture and returned as aliases, with fail-closed fallback on shape/stride drift.
+  \item \textbf{Capture-illegal events:} PyTorch 2.9's threaded \code{AOTInductorModelBase::run()} calls \code{musaEventCreate}/\code{Record} around \code{run\_impl}, raising \code{"operation not permitted when stream is capturing"}. Routing through \code{container->run\_single\_threaded} removed event calls on the locked single-rank path with bitwise-identical outputs.
+\end{enumerate}
+Replay verifies input \code{data\_ptr} against capture pointers and issues one \code{musaGraphLaunch} replacing $\sim$100 launches, returning static energy/force/stress buffers. Padding stays outside capture: vendor clamps edge input to $s_{43}=\min(\text{raw},\text{edge\_limit})$ at bootstrap capacity, so \code{ecap = edge\_limit} passes inputs straight through with zero phantom edges; \code{et < ecap} pads into static buffers and drift fails closed. Wider margins added 20--30\% phantom edges and lost gains.
+
+\subsection{Matched host and GPU windows}
+\label{subsec:paired-windows}
+
+\figref{fig:host-device} plots \code{parity.profile\_100} pairs taken directly from each run's own \code{c1\_shim.json} (\code{data/host\_device\_capture.csv}): arm A (eager) and arm B (replay) measured in the same process over $n=100$ profiled steps per arm. It plots all 9 capacity-controlled valid pairs (6 tight-cap S/M/L and 3 wide-cap lower-load); one saved per-step alternation artifact row in CSV is omitted as harness bias.
+
+
+
+Three findings stand out in \figref{fig:host-device} and \code{data/host\_device\_capture.csv}:
+\begin{enumerate}
+  \item \textbf{Host \code{model\_run} falls 9--52$\times$ per pair.} A08-S tight-cap falls from 0.8909 to 0.0289 ms (exact 0.890856 to 0.028851 ms, 30.9$\times$); A08-M and A01-M tight-cap drop 39.9$\times$ and 52.1$\times$; A08-S wide-cap drops from 0.8755 to 0.0971 ms (9.02$\times$; wider-build padding seam gives 0.097 vs.\ 0.029 ms on replay).
+  \item \textbf{At lower load, GPU window barely changes.} On A08-S wide-cap \code{gpu\_model} moves only 0.9055 to 0.8554 ms (B/A = 0.945). A08-S replay \code{gpu\_model} spans 0.8033--0.8554 ms here (0.803--0.876 ms across runs including archived I0 idle-shim, Sec.), or $0.8033/114 \approx 7.05$ \textmu s per kernel on A08-S: capture removes host dispatch, not 114 kernel executions.
+  \item \textbf{Load excursions require within-run pairing.} At load $\sim$30 during A08-S tight-cap, eager \code{gpu\_model} stretched to 3.0394 ms from dispatch starvation (clean anchor 0.8792 ms) before replay hit 0.8033 ms (total 3.3443 to 1.1442 ms). Conversely A01-L tight-cap arm B hit a contention spike (\code{gpu\_model} 6.9552 to 11.2088 ms; total 8.8777 to 13.0263 ms). Neither changes kernel count; both distort cross-run comparisons.
+\end{enumerate}
+Instrumented per-launch event probes confirm work is flat across kernels (primary \code{infer-s-kernel-probe} with published unit erratum): median 11.95 \textmu s per kernel (mean 12.47; 74/114 in 10--20 \textmu s), top-10 kernel names only 35.4\% of instrumented GPU time and top-10 single launches 17.1\%. Per-kernel event probes inflated total window to $\sim$1.42 ms, so clean \code{gpu\_model} is the floor reference and probe distributions serve only concentration analysis.
+
+\subsection{Interleaved block A/B and non-conversion}
+\label{subsec:ab-blocks}
+
+End-to-end AB tests alternated vendor context A and shim context B in \textbf{50-step blocks} on one card (300 warmup steps, 200 on L; 500 measure, 300 on L), timing \code{eval+copy}. Switching every step was rejected because it inflated arm A from $\sim$1.50 to 2.45 ms and faked a $2.05\times$ speedup (the saved artifact in CSV records that $\approx$2.05 harness bias).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Interleaved 50-step block A/B (\code{data/inference\_capture\_fallbacks.csv}). Medians over $n=250$ steps/arm; Ratio = unrounded A/B (published 3-decimal: 1.463, 0.974, 0.972, 0.983, 0.988, 1.002). FB = fallback steps. Ratio 1.0000 on non-replayed rows is semantic fallback accounting, not measured equality.}
+  \label{tab:c1-ab}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{@{}l r r r r >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    Case & A (ms) & B (ms) & Ratio & FB & Status \\
+    \midrule
+    A08-S & 1.4985 & 1.0242 & 1.4631 & 0 & Replayed (load-30 relief) \\
+    A01-S & 1.1730 & 1.2038 & 0.9745 & 0 & Replayed \\
+    A08-M & 1.9964 & 2.0542 & 0.9719 & 0 & Replayed (slower) \\
+    A01-M & 2.1011 & 2.1365 & 0.9834 & 0 & Replayed \\
+    A08-L & 8.1976 & 8.2963 & 0.9881 & 0 & Replayed \\
+    A01-L & 8.6901 & 8.6717 & 1.0021 & 0 & Replayed \\
+    GM (6 cells) & --- & --- & 1.0512 & 0 & Unrounded GM (rep. 1.051) \\
+    G06-M & 1.1576 & --- & 1.0000 & 250 & Fallback (52 replays) \\
+    G06-L & 2.0201 & --- & 1.0000 & 150 & Fallback (52 replays) \\
+    G06-S & --- & --- & 1.0000 & --- & Capture failed (AB skipped) \\
+    GM (9 cells) & --- & --- & 1.0338 & --- & Semantic GM (rep. 1.034) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+In \tabref{tab:c1-ab}, even A08-S's 1.4631 is load-sensitive: a lower-load wide-cap variant measured \code{eval+copy} speedup of only 1.0538 (\code{data/host\_device\_capture.csv}), consistent with host--GPU overlap in \tabref{tab:phase-decomp}. Parity held everywhere measured: 50-step static/perturbed and periodic 250-step checks had zero E/F/virial difference, and official \code{--skip-train} selftest returned \code{ok=true} (E diff $6.61\times10^{-8}$ eV/atom, F RMSE $1.25\times10^{-6}$ eV/\AA, stress $6.38\times10^{-6}$ GPa, kinematics $2.54\times10^{-7}$ \AA).
+
+On M/L, host savings migrate into \code{output} wait. Replay is one asynchronous enqueue, so host returns early from \code{model\_run} and blocks later in \code{output}'s stream synchronize on the same GPU work. In A08-M tight-cap \code{profile\_100} (\code{data/host\_device\_capture.csv}), \code{model\_run} drops 0.8826 to 0.0221 ms ($-0.8605$ ms) while \code{output} rises 1.0574 to 2.0419 ms ($+0.9845$ ms), leaving total callback flat (2.0057 vs.\ 2.1391 ms). Individual sequential blocks swing on \code{output} (A08-L tight profile total fell 10.0395 to 8.0172 ms while interleaved median \code{eval+copy} rose 8.1976 to 8.2963 ms), so interleaved medians carry speed claims.
+
+Non-viable cells fail closed by mechanism. On G06-M and G06-L, raw edges grew from \code{edge\_limit} 20,790 to 24,886 ($+19.70\%$) and 70,706 to 74,802 ($+5.79\%$); vendor overflow reallocated buffers, changing pointers and triggering pointer-check fallback to vendor on all 250/150 fallback steps with zero numerical contamination. On G06-S, capture did not complete reproducibly in a fresh process with cold AOTI compile plus in-process wrapper rewrite/build/load (\code{capture\_ok=0}); archived diagnostics reported hang or SIGSEGV in first eager warmup output on cold in-process builds while warm cache-hit builds succeeded (Sec.\ in handbook pitfall record; root cause unlocated). \secref{subsec:l5-tradeoff} combines these facts with variance and compliance rules to justify non-integration.
+
+\FloatBarrier

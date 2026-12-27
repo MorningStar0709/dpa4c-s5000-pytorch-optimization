@@ -1,0 +1,42 @@
+\documentclass[a4paper,11pt]{article}
+\input{preamble.tex}
+
+\title{\bfseries Optimizing DPA4C on MTT S5000 within PyTorch/\allowbreak\texttt{torch\_musa}: Measured Levers, Host--Device Decomposition, and the Operator--Graph Ceiling}
+\author{\reportauthor}
+\date{27 December 2026}
+
+\begin{document}
+\hypersetup{pdfauthor={\reportauthor}}
+\maketitle
+
+\begin{abstract}
+On Moore Threads MTT S5000 GPUs with PyTorch 2.9 and \texttt{torch\_musa} 2.9, framework-level optimization without hand-written MUSA C++ device kernels raises official Deep Potential Attention (DPA) training speedup to $8.4757\times$ while inference stays at near parity ($0.9964\times$), giving an official composite of $2.9060\times$ at application score 95.2102 (submission 173827). We characterize the limit reached inside this boundary as an operator--graph ceiling: an engineering soft wall set by operator granularity, per-kernel device execution cost, and intermediate-tensor residency, not a hardware physical bound or a Python language limit. On A08-S inference, \code{MUSAGraph} capture cuts host \code{model\_run} from 0.8909 ms to 0.0289 ms (0.8755 ms to 0.0971 ms at lower load), while the A08-S replay GPU model window stays at 0.803--0.876 ms (114 kernels per step still run). Within the Python, Triton operator, and compiler layer, static geometry pooling, split-K matrix tuning, an A08-only guard fast path, Triton FP64 loss fusion, Inductor tiling under incremental gates, and offline coordinate-descent tuning seeded into \code{AutotuneCache} supply the measured training gains. We detail the official protocol and compliance boundaries, incremental lever evidence, negative results, hardware microbenchmarks, three rules for separating stack floors from hardware bounds, and a mechanism-level boundary comparison with a public MIT-licensed custom-kernel engine reaching $695.71\times$ training and $36.02\times$ inference on the official 50-card hidden B-board.
+\end{abstract}
+
+\noindent\textbf{Keywords:} machine-learning interatomic potentials; DPA4C Nano; MTT S5000; PyTorch; torch\_musa; MUSAGraph; operator fusion; performance engineering.
+
+\vspace{0.4em}
+\noindent\textbf{Data and code availability.} The accompanying source archive of this Zenodo record contains all LaTeX sources, the TikZ diagram, figures and plotting scripts, curated CSV data, provenance notes, audit scripts, tests, and licenses. Python scripts, the Makefile, and requirements files are under the MIT License; report text, LaTeX/TikZ sources, figures, curated data, and documentation are under CC BY 4.0. See \code{LICENSE} in the archive for the full license texts and file-by-file mapping. Archive scripts regenerate figures and verify numbers offline; GPU re-measurement requires an official MTT S5000 environment.
+
+\input{sections/01-introduction.tex}
+\input{sections/02-protocol.tex}
+\input{sections/03-results.tex}
+\input{sections/04-levers.tex}
+\input{sections/05-host-device.tex}
+\input{sections/06-negative-results.tex}
+\input{sections/07-hardware-benchmarking.tex}
+\input{sections/08-beyond-operator-graph.tex}
+\input{sections/09-conclusion.tex}
+\input{sections/10-acknowledgments.tex}
+
+\FloatBarrier
+\phantomsection
+\pdfbookmark[1]{References}{references}
+\printbibliography
+
+\FloatBarrier
+\clearpage
+\appendix
+\input{sections/appendix.tex}
+
+\end{document}

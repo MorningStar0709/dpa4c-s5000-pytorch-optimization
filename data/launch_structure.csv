@@ -1,0 +1,12 @@
+case,breakdown,category,launches,evidence_tier
+A08-S,backend_type,Inductor Triton POI/reduction,65,primary_archived_report
+A08-S,backend_type,Vendor Triton kernel (reference graph),32,primary_archived_report
+A08-S,backend_type,aten mm_out (muBLAS),17,primary_archived_report
+A08-S,graph_segment,edge_pair_front,16,primary_archived_report
+A08-S,graph_segment,fitting_head,14,primary_archived_report
+A08-S,graph_segment,descriptor_core,64,primary_archived_report
+A08-S,graph_segment,calibration_readout,14,primary_archived_report
+A08-S,graph_segment,force_stress_energy_tail,6,primary_archived_report
+A08-L,backend_type,Inductor Triton kernels,66,primary_archived_report
+A08-L,backend_type,Vendor Triton kernel (reference graph),32,primary_archived_report
+A08-L,backend_type,aten mm (muBLAS),17,primary_archived_report

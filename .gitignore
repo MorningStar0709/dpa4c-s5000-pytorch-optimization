@@ -1,0 +1,27 @@
+# LaTeX intermediate files
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+report/main.pdf
+
+# Build artifacts and Python caches
+build/
+__pycache__/
+*.pyc
+.venv/
+
+# Local scratch output directory (optional)
+dist/
+
+# Note: report.pdf and figures/*.pdf are intentionally tracked, not ignored.
+
+# Biber emergency backup artifacts
+*-SAVE-ERROR

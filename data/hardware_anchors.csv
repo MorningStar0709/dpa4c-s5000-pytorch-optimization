@@ -1,0 +1,21 @@
+panel,plot_fig3,anchor_id,label,value,unit,measurement_kind,ms_value,ms_kind,detail,evidence_tier,source_label,bar_label
+compute,1,fp32_4096,FP32 GEMM 4096,22.74,TFLOPS,direct_measurement,6.0432,median_ms,strict FP32; TF32/AMP/double_cast off; 15 warmup + 20 event-trial median,primary,research-exp-r5-ceiling-2026-12-21,
+compute,1,fp32_8192,FP32 GEMM 8192,22.94,TFLOPS,direct_measurement,47.929,median_ms,strict FP32; TF32/AMP/double_cast off; 15 warmup + 20 event-trial median,primary,research-exp-r5-ceiling-2026-12-21,
+compute,1,fp16_4096,FP16 tensor GEMM 4096,311.64,TFLOPS,direct_measurement,0.441,median_ms,large square matrix; muBLAS torch.mm; 15 warmup + 20 event-trial median,primary,research-exp-r5-ceiling-2026-12-21,
+compute,1,fp16_8192,FP16 tensor GEMM 8192,308.29,TFLOPS,direct_measurement,3.5665,median_ms,large square matrix; muBLAS torch.mm; 15 warmup + 20 event-trial median,primary,research-exp-r5-ceiling-2026-12-21,
+compute,1,sdpa_fp16,SDPA FP16 (attention only),179.7,TFLOPS,direct_measurement,0.096,median_ms,1x32x1024x128 fp16; attention is not used by the DPA4C Nano graph,primary,research-exp-r5-ceiling-2026-12-21,
+bandwidth,1,bs_double_triad,BabelStream Triad,1366.96,GB/s,direct_measurement,,,"1,366,960 MB/s reported; same-kit repeat 1,369,560 MB/s (R4) within -0.2%",primary,research-exp-r5-ceiling-2026-12-21,1367
+bandwidth,1,affine_0,_affine_0 kernel,1332,GB/s,direct_measurement,0.0998,median_ms,"measured kernel time 0.0998 ms with B6 140 B/edge traffic accounting (1332.4 GB/s; table 1332 GB/s, text 1.33 TB/s)",primary,b6-fused-kernel/target-selection.md,1332
+bandwidth,1,edge_front_bw,Edge-front segment,444,GB/s,model_derived_estimate,2.4755,segment_gpu_ms,B6 segment traffic model divided by measured 11-launch edge-front segment time (41.2% of A08-L GPU window),primary,b6-fused-kernel/target-selection.md,444
+reference,0,bs_float_triad,BabelStream float Triad,1259.67,GB/s,direct_measurement,,,"1,259,670 MB/s; float Copy 950,513 MB/s below double Copy 1,265,040 MB/s (musify port vectorization effect)",primary,research-exp-r5-ceiling-2026-12-21,
+reference,0,official_health_bw,Official card health bandwidth,1324.8,GB/s,direct_measurement,,,Official card health-check anchor,secondary_compilation,tuning handbook P16/P20,
+reference,0,add_1024_p50_us,add(1024) launch p50,8,us,direct_measurement,,,"per-call MUSA event, n=200 samples; p95 8.32 us; eager launch floor",primary,research-exp-r5-ceiling-2026-12-21,
+reference,0,add_1024_p95_us,add(1024) launch p95,8.32,us,direct_measurement,,,"per-call MUSA event, n=200 samples",primary,research-exp-r5-ceiling-2026-12-21,
+reference,0,add_4m_p50_us,add(4M) p50,32,us,direct_measurement,,,"p95 33.08 us, n=200",primary,research-exp-r5-ceiling-2026-12-21,
+reference,0,edge_sum_ms,365 MB edge tensor sum (1-pass read),0.2841,ms,direct_measurement,0.2841,median_ms,"x shape (949818, 96) FP32 = 364,730,112 B; 5 warmups; effective 1283.8 GB/s (93.9% of 1367 GB/s)",primary,research-exp-r6-dpafloor-2026-12-21,
+reference,0,edge_sum_gbs,365 MB edge tensor sum bandwidth,1283.8,GB/s,direct_measurement,0.2841,median_ms,Replaces discarded un-warmed single-call R5 sum reading (0.1 GB/s),primary,research-exp-r6-dpafloor-2026-12-21,
+reference,0,edge_fill_ms,365 MB edge tensor fill (1-pass write),0.2736,ms,direct_measurement,0.2736,median_ms,effective 1333.1 GB/s (97.5% of 1367 GB/s),primary,research-exp-r6-dpafloor-2026-12-21,
+reference,0,edge_copy_ms,365 MB edge tensor copy_ (2 passes),0.55734,ms,direct_measurement,0.55734,median_ms,effective 1308.8 GB/s (95.7% of 1367 GB/s),primary,research-exp-r6-dpafloor-2026-12-21,
+reference,0,gather_ms,"Adjacency gather (N=16384, E=949818, F=96)",0.65038,ms,direct_measurement,0.65038,median_ms,"int32 indices, random dst (~58 edges/node), includes allocation",primary,research-exp-r6-dpafloor-2026-12-21,
+reference,0,index_add_ms,Adjacency index_add,0.62494,ms,direct_measurement,0.62494,median_ms,high atomic conflict rate (E/N ~ 58),primary,research-exp-r6-dpafloor-2026-12-21,
+reference,0,gather_index_add_sum_ms,Gather + index_add separate sum,1.27532,ms,direct_measurement,1.27532,median_ms,sum of separate medians 0.65038 + 0.62494 ms; effective 858.0 GB/s on R3 byte model (1.094 GB); local RTX 5090 Laptop 1.273 ms / 859 GB/s; combined same-trial time 1.26140 ms (867.4 GB/s),primary,research-exp-r6-dpafloor-2026-12-21,

@@ -1,0 +1,11 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+Framework-level optimization of DPA4C Nano on MTT S5000 within PyTorch and \texttt{torch\_musa} without custom MUSA C++ device kernels reaches an eligible official $2.9060\times$ composite (training $8.4757\times$, inference near parity at $0.9964\times$, application 95.2102). Training gains combine static geometry pooling, X7 split-K, an A08-only guard fast path, \code{disp\_freq} reduction, two-kernel Triton FP64 loss fusion, Inductor tiling on A01/G06 under a 1.03 marginal gate, and offline CD seeds (L8) that solved G06's cold-compile barrier. Inference capture cut host launch time but left the 114-kernel GPU floor and failed variance, overflow-robustness, and uniform-engine requirements together, so final inference ran the vendor engine uniformly.
+
+The operator--graph ceiling is an engineering soft wall of granularity and residency, not a Python or silicon limit: overlapping host/GPU windows must never be summed, kernel-count bounds bind to a graph, and traffic bounds assume HBM residency. Hardware peaks are real (22.94 TFLOPS sustained FP32, $>$308 TFLOPS square FP16, 1.367 TB/s Triad), yet DPA4C shapes see 0.90--1.16 FP16 time ratios, 11.44--28.20 fp16x6 time ratios, and 858 GB/s aggregation. Beyond our boundary, the public MIT engine (\secref{sec:beyond}) reaches the $150$--$165\times$ regime by cutting steps to 3--5 training and 1--2 inference kernels with device-resident MD.
+
+\subsection*{Scope and validity}
+Claims apply within stated boundaries. Official ratios follow the protocol and hidden gates of \secref{sec:protocol}; local ratios apply only to their stated batch, baseline arm, and window statistic. Mechanisms were measured on PyTorch/\texttt{torch\_musa} 2.9 in the competition image, with L6 matching Pod loss semantics (\code{deepmd 3.1.2.dev0+g38dfe2b}, no \code{symm\_virial} or empty-frame branches); image rebuilds must re-check loss equivalence. Primary claims trace to retained JSON or archived run reports; secondary compilation rows (tuning handbook archive where worktree runs were later removed) are flagged in tables and CSVs. Stack floors here are implementation soft walls, not hardware physical bounds. All sources, data, and offline audit scripts ship in the accompanying source archive of this Zenodo record.
+
+\FloatBarrier
