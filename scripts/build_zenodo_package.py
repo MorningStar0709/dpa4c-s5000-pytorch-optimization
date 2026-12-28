@@ -7,7 +7,8 @@ Outputs inside --out <dir>:
 
 All entries live under one top-level directory `DPA4C_S5000_PyTorch_Source/`.
 Before writing the ZIP, every text entry is checked with check_public_safety and
-verified to contain zero CJK characters. Standard library only.
+verified to be free of CJK characters except `README.zh.md` (the Chinese-language
+README). Standard library only.
 """
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ EXACT_EXTRA_FILES = [
 ROOT_FILES = [
     "Makefile",
     "README.md",
+    "README.zh.md",
     "number_audit.md",
     "LICENSE",
     "LICENSE-MIT",

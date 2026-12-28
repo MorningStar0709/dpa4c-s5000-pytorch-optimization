@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Public-safety and pure-English scanner for the companion repository.
+"""Public-safety scanner for the companion repository.
 
 Generic regex rules catch internal absolute paths, worktree paths, session/context
 IDs, API tokens, public personal free-mail addresses, and CJK ideographs.
+
+`README.zh.md` is the Chinese-language README, so CJK ideographs are allowed in that
+one file and nowhere else: every other file in the repository and in the published
+archive must stay CJK-free. `scripts/build_zenodo_package.py` scans archive member
+paths, so the file is recognized in both spellings (`README.zh.md` and
+`<archive top dir>/README.zh.md`). No other rule is relaxed for it.
 
 Platform-specific names, chat domains, personal email prefixes, and local account
 names are checked ONLY as precomputed SHA-256 digests of normalized lowercase
@@ -68,6 +74,12 @@ FORBIDDEN_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 # This companion is distributed via its Zenodo record, not a separate repository.
 INTERNAL_COMPANION_GITHUB = re.compile(r"github\.com/[^\s)\]]*/DPA-public-companion")
 
+# README.zh.md is the Chinese-language README and is the only file allowed to contain
+# CJK ideographs. The packaging script passes archive member paths, so the same file
+# also appears as `<archive top dir>/README.zh.md`; both spellings are recognized and
+# nothing else is exempted.
+CJK_ALLOWED_PATHS = frozenset({"README.zh.md", "DPA4C_S5000_PyTorch_Source/README.zh.md"})
+
 TOKEN_CANDIDATE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -132,9 +144,12 @@ def find_issues_in_text(
     target_hashes = set(FORBIDDEN_TOKEN_SHA256)
     if extra_forbidden_hashes is not None:
         target_hashes.update(str(h).lower() for h in extra_forbidden_hashes)
+    cjk_allowed = rel_path.replace("\\", "/") in CJK_ALLOWED_PATHS
 
     for line_no, line in enumerate(lines, start=1):
         for label, pat in FORBIDDEN_PATTERNS:
+            if cjk_allowed and label == "CJK ideograph":
+                continue
             for m in pat.finditer(line):
                 issues.append(f"{rel_path}:{line_no}: [{label}] {m.group(0)[:40]}")
         for m in INTERNAL_COMPANION_GITHUB.finditer(line):
@@ -187,7 +202,7 @@ def main() -> int:
         return 1
     print(
         f"PUBLIC SAFETY PASS: 0 issues across {n_files} scanned text files "
-        "(CJK=0, no internal paths, no tokens, no hashed sensitive tokens)"
+        "(CJK=0 except README.zh.md, no internal paths, no tokens, no hashed sensitive tokens)"
     )
     return 0
 

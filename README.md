@@ -1,5 +1,7 @@
 # Optimizing DPA4C on MTT S5000 within PyTorch/torch_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling
 
+English | [Chinese (Simplified)](README.zh.md)
+
 **Author:** Yixiang Zhang  
 **License:** Python scripts, the Makefile, and requirements files are under the MIT License; report text, LaTeX/TikZ sources, figures, curated data, and documentation are under CC BY 4.0. Full texts: [LICENSE-MIT](LICENSE-MIT) and [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0); complete file map in [LICENSE](LICENSE) and [Licensing](#licensing) below.
 
@@ -29,9 +31,9 @@ Final adoption of the levers: L1 pool+X7 stack (L2 overlaps L1 and is not stacke
 | `figures/` | Three 6.3-inch vector PDF figures (`fig1_host_device_capture.pdf`, `fig2_lever_effects.pdf`, `fig3_hardware_anchors.pdf`), 300 dpi PNGs, and Python scripts under `figures/scripts/` |
 | `data/` | 28 curated CSV tables plus `data/provenance.md` documenting every field, unit, sample size `n`, uncertainty/interval type, evidence tier, and source experiment/report |
 | `number_audit.md` | Human-readable reconciliation policy, exhibit mapping, and machine-checked JSON manifest |
-| `scripts/` | `audit_numbers.py` (numerical reconciliation), `check_public_safety.py` (English-only/path/token scanner), `build_zenodo_package.py` (Zenodo upload builder) |
+| `scripts/` | `audit_numbers.py` (numerical reconciliation), `check_public_safety.py` (public-safety scanner: internal paths, tokens, free-mail addresses, and CJK ideographs, with `README.zh.md` the only CJK-permitted file), `build_zenodo_package.py` (Zenodo upload builder) |
 | `tests/` | Standard-library `unittest` positive and tempfile-mutation negative tests |
-| `metadata/` | `zenodo-metadata.json` (Zenodo deposit API format), `metadata/README.md` (schema verification and web-upload field guide) |
+| `metadata/` | `zenodo-metadata.json` (Zenodo deposit API format), `metadata/README.md` (field mirror of that JSON: its four text blocks are asserted byte-identical to the corresponding JSON fields by a unit test) |
 | `Makefile`, `requirements.txt` | Reproduction commands and Python plotting dependency (`matplotlib`) |
 
 ## Quick start
@@ -90,7 +92,7 @@ Canonical rule (identical to `LICENSE`, `report/main.tex`, and `metadata/zenodo-
 | License | Files covered | Full text |
 |---|---|---|
 | **MIT License** | Python scripts (`figures/scripts/*.py`, `scripts/*.py`, `tests/*.py`), build/config files (`Makefile`, `.gitignore`), and dependency lists (`requirements.txt`, `figures/scripts/requirements.txt`) | [`LICENSE-MIT`](LICENSE-MIT) |
-| **CC BY 4.0** | Report prose/tables and LaTeX sources (`report/**/*.tex`), bibliography data (`report/references.bib`), TikZ typesetting source (`diagrams/our_stack.tex`), compiled report PDF, figures (`figures/*.pdf`, `figures/*.png`), curated CSV data (`data/*.csv`), metadata (`metadata/zenodo-metadata.json`), and documentation (`README.md`, `metadata/README.md`, `data/provenance.md`, `number_audit.md`) | [`LICENSE-CC-BY-4.0`](LICENSE-CC-BY-4.0) |
+| **CC BY 4.0** | Report prose/tables and LaTeX sources (`report/**/*.tex`), bibliography data (`report/references.bib`), TikZ typesetting source (`diagrams/our_stack.tex`), compiled report PDF, figures (`figures/*.pdf`, `figures/*.png`), curated CSV data (`data/*.csv`), metadata (`metadata/zenodo-metadata.json`), and documentation (`README.md`, `README.zh.md`, `metadata/README.md`, `data/provenance.md`, `number_audit.md`) | [`LICENSE-CC-BY-4.0`](LICENSE-CC-BY-4.0) |
 
 ## Acknowledgments
 
