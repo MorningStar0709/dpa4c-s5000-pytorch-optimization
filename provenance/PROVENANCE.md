@@ -41,7 +41,7 @@ Included byte-for-byte (686 files, SHA-256 identical to `V/submission/` and matc
 - `train/run_train.sh` (1 file, executable mode `0755` retained)
 - `train/opt/run_train_opt.sh` (1 file, executable mode `0755` retained)
 - `train/recipes/*.json` (7 recipe JSON files: active `A01.json`, `A08.json`, `G06.json` plus `A01_V1.json`–`A01_V4.json`)
-- `train/f6/` (16 self-authored `.py` modules + 3 bucket plan JSONs + `f6-plans/` with 3 observation JSONs, 4 subdirectories and 19 `.npz` plan arrays + `autotune_seed/` with 615 `.best_config` files and `manifest.json`)
+- `train/f6/` (16 self-authored `.py` modules + 3 bucket plan JSONs + `f6-plans/` with 3 top-level `*-observations.json` files, 3 payload subdirectories `A01-payloads`/`A08-payloads`/`G06-payloads` containing 19 per-payload signature `.json` files and 19 `.npz` plan arrays + `autotune_seed/` with 615 `.best_config` files and `manifest.json`)
 - `infer/predict.sh` (1 file, executable mode `0755` retained)
 
 Excluded from `submission/` and from this repository:

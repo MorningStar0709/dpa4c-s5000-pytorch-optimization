@@ -97,7 +97,7 @@
 | `train/f6/autotune_seed_install.py` | G06 离线调优种子安装器（`DPA_AUTOTUNE_SEED`，默认 `"1"`）：仅在 G06 上、编译发生前，把随仓的 `autotune_seed/**/*.best_config` 复制到生产缓存根 `/tmp/dpa-fast-cache-0`，让 torch 原生 `AutotuneCache` 命中并跳过在线调优。`DPA_AUTOTUNE_SEED=0` 是字节透明 no-op。 |
 | `train/recipes/`（7 个 JSON） | 生效配方：`A01.json`（bs=1、48k 步、V4 lr/力权设置、`disp_freq=1000`），`A08.json`（bs=1、30k 步、`disp_freq=1000`），`G06.json`（bs=4、12k 步 HOF12K、`disp_freq=1000`），另有历史 `A01_V1.json`–`A01_V4.json` 变体（`A01_V4.json` 与生效 `A01.json` 仅在 `disp_freq=100` vs `1000` 及 `start_pref_f` 上不同）。运行时由 `run_train.sh` 剥离非 DeepMD 元数据键（`schema_version`、`task`、`notes`、`description`）。 |
 | `train/f6/*-bucket-plan.json`（3 个文件） | 按官方方法为我们的 HOF 配方重新生成的 F6 bucket plan（`A01` b1 K4、`G06` b4 K4、`A08` K9 plan，其中 `e_capacity` 为 128 粒度供 `capacity_patch.py` 使用）。由包装器拷入 `/dev/shm/f6`。 |
-| `train/f6/f6-plans/` | 机器生成的 plan 观测记录（`*-observations.json`）与按 payload 组织的 `.npz` 代表/观测计划数组（`A01-payloads/`、`A08-payloads/`、`G06-payloads/`），由包装器拷入 `/dev/shm/f6-plans`。只含计划张量/几何索引，不含模型权重。 |
+| `train/f6/f6-plans/` | 机器生成的 plan 观测数据：3 个顶层 `*-observations.json` 文件，加上 3 个子目录（`A01-payloads/`、`A08-payloads/`、`G06-payloads/`）中的 19 个逐 payload 签名 `.json` 文件与 19 个对应的 `.npz` 计划数组；由包装器拷入 `/dev/shm/f6-plans`。只含计划张量/几何索引与输入/标签标记，不含模型权重。 |
 | `train/f6/autotune_seed/` | 615 个 `.best_config` 纯标量 Triton 调优文件（XBLOCK/YBLOCK/R0_BLOCK/`num_warps`/`num_stages` 及缓存簿记哈希，`found_by_coordesc=True`，总计约 132 KB），外加 `manifest.json`（逐文件大小、SHA-256、镜像、配方与重生成溯源说明）。 |
 
 ## Running on MTT S5000 (official environment)

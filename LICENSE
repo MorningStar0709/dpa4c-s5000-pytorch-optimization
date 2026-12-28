@@ -43,8 +43,8 @@ Applies to:
 - `LICENSE` — this dual-license declaration file itself
 - `LICENSE-CC-BY-4.0` — CC BY 4.0 legal code file itself
 - `image/README.md` — image layer and container provenance documentation
-- `provenance/` — submission provenance notes and historical submission manifest record
-- `metadata/` — Zenodo deposit metadata JSON files and metadata/README.md
+- `provenance/` — provenance/PROVENANCE.md and provenance/submission-173827.manifest.sha256 (historical submission manifest record)
+- `metadata/` — metadata/zenodo-metadata.json, metadata/software-zenodo-metadata.json, and metadata/README.md (Zenodo deposit metadata and field mirror)
 - `report/` — report main.tex, preamble.tex, sections/*.tex, appendix, references.bib (and local LaTeX intermediates if built)
 - `report.pdf` — compiled report PDF (also uploaded on Zenodo under its artifact filename)
 - `diagrams/` — TikZ diagram source (our_stack.tex)

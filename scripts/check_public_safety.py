@@ -277,7 +277,7 @@ def find_issues_in_text(
     if extra_forbidden_hashes is not None:
         target_hashes.update(str(h).lower() for h in extra_forbidden_hashes)
     rel_norm = rel_path.replace("\\", "/")
-    cjk_allowed = rel_norm in CJK_ALLOWED_PATHS or rel_norm.endswith("/README.zh.md")
+    cjk_allowed = rel_norm in CJK_ALLOWED_PATHS
 
     for line_no, line in enumerate(lines, start=1):
         for label, pat in FORBIDDEN_PATTERNS:
