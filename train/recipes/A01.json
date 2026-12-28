@@ -1,0 +1,50 @@
+{
+  "learning_rate": {
+    "type": "exp",
+    "decay_steps": 8000,
+    "start_lr": 0.0002,
+    "stop_lr": 2e-06,
+    "smooth": true
+  },
+  "loss": {
+    "limit_pref_e": 1.0,
+    "limit_pref_f": 1.0,
+    "limit_pref_v": 0.0,
+    "start_pref_e": 1.0,
+    "start_pref_f": 100.0,
+    "start_pref_v": 0.0,
+    "type": "ener"
+  },
+  "model": {
+    "descriptor": {
+      "type": "dpa4c"
+    },
+    "type_map": [
+      "Cr",
+      "Co",
+      "Ni"
+    ]
+  },
+  "training": {
+    "disp_file": "lcurve.out",
+    "disp_freq": 1000,
+    "enable_compile": false,
+    "numb_steps": 48000,
+    "save_ckpt": "model.ckpt",
+    "save_freq": 48000,
+    "seed": 42,
+    "training_data": {
+      "batch_size": 1,
+      "systems": [
+        "data/train"
+      ]
+    },
+    "validation_data": {
+      "batch_size": 1,
+      "numb_btch": 1,
+      "systems": [
+        "data/validation"
+      ]
+    }
+  }
+}

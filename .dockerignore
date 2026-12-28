@@ -1,0 +1,26 @@
+# Keep build context minimal and exclude non-redistributed official/local files.
+.git
+.gitignore
+.dockerignore
+__pycache__
+*.pyc
+build
+dist
+report
+data
+figures
+diagrams
+metadata
+provenance
+scripts
+tests
+image
+*.md
+*.pdf
+requirements.txt
+Makefile
+LICENSE
+LICENSE-MIT
+LICENSE-CC-BY-4.0
+train/opt/run_train_base.sh
+infer/md.sh

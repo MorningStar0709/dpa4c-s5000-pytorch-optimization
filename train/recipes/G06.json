@@ -1,0 +1,53 @@
+{
+  "description": "G06 stage-1 12k HOF12K recipe (acc-r4-01 R5, Pod-verified, dominates all prior)",
+  "learning_rate": {
+    "type": "exp",
+    "decay_steps": 4000,
+    "start_lr": 0.0005,
+    "stop_lr": 1e-05,
+    "smooth": true
+  },
+  "loss": {
+    "limit_pref_e": 1.0,
+    "limit_pref_f": 100.0,
+    "limit_pref_v": 0.0,
+    "start_pref_e": 1.0,
+    "start_pref_f": 100.0,
+    "start_pref_v": 0.0,
+    "type": "ener"
+  },
+  "model": {
+    "descriptor": {
+      "type": "dpa4c"
+    },
+    "type_map": [
+      "In",
+      "Se"
+    ]
+  },
+  "notes": "b4, high start LR 5e-4 -> 1e-5 smooth (ds4000, anchored to 12000), constant force weight 100. acc-r4-01 R5 on T4-r4: val E=0.091067 eV (-47.9% vs LR12K) / F=0.076693 eV/A (-9.4%), train+freeze 718.93 s (54.6% under 1583.79 s gate). 48k samples = 4x LR12K budget.",
+  "schema_version": "dpa-s5000-recipe-rc5-3",
+  "task": "G06",
+  "training": {
+    "disp_file": "lcurve.out",
+    "disp_freq": 1000,
+    "enable_compile": false,
+    "numb_steps": 12000,
+    "save_ckpt": "model.ckpt",
+    "save_freq": 12000,
+    "seed": 42,
+    "training_data": {
+      "batch_size": 4,
+      "systems": [
+        "data/train"
+      ]
+    },
+    "validation_data": {
+      "batch_size": 1,
+      "numb_btch": 1,
+      "systems": [
+        "data/validation"
+      ]
+    }
+  }
+}

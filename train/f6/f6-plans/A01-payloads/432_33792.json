@@ -1,0 +1,1 @@
+{"inputs": {}, "labels": {}, "rg_in": {"box": false, "coord": true, "atype": false}, "rg_lb": {"find_box": false, "find_coord": false, "find_numb_copy": false, "numb_copy": false, "find_energy": false, "energy": false, "find_force": false, "force": false, "natoms": false}}

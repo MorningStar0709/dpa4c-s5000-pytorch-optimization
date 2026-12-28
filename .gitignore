@@ -25,3 +25,7 @@ dist/
 
 # Biber emergency backup artifacts
 *-SAVE-ERROR
+
+# Official pristine scripts supplied locally by the user (never redistributed here)
+/train/opt/run_train_base.sh
+/infer/md.sh

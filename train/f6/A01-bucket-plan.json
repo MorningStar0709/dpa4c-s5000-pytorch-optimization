@@ -1,0 +1,821 @@
+{
+ "schema": "f6-adapt-bucket-plan/1",
+ "case": "A01",
+ "status": "generated",
+ "default_enabled": false,
+ "selection": {
+  "selected_input_abi_ids": [
+   "b3c223907e0e955a527dbb904c6d4d4008b9c58d0aa9d2cbd6b185b5df33b6f6",
+   "af3b518c18f9287d4b480e6b70a46ff9d3dbf4f02383fe4f8d6d0dab3719854c",
+   "95fb11f36907f5c9ac85424a632eeb9988096612df6ab7161cef8ac2094b97ea",
+   "13dab3e01a54035dd3c1ef18d986f3250d2ba3342b54983f5958adb3367a96f4"
+  ],
+  "k": 4,
+  "population_coverage": null,
+  "method": "DERIVED (no native b1 replay yet): per-frame edge census -> reachable cap set per system (nf=1 => one frame per step)",
+  "coverage_basis": "derived from the public A01 per-frame edge census, not observed",
+  "no_online_capture": true,
+  "selection_sources": {
+   "runs/analysis/a01-gap-dig/a01-edge-census.json": "16a3b37f955a6a85f18b0532356e3c2f4e76ff9a4e9b7c78c9ae9ce1558066cf"
+  },
+  "distinct_shapes_observed": null,
+  "total_steps_observed": null
+ },
+ "memory": {
+  "accounts": {
+   "A_CPU_binding_ceiling": 67108864,
+   "A_batch_cache_ceiling": 67108864,
+   "A_geometry_sort_ceiling": 8589934592,
+   "A_grid_ceiling": 67108864,
+   "CPU_frame_payload_ceiling": 201326592,
+   "CPU_full_content_keys_ceiling": 1552662,
+   "GPU_resident_payload_ceiling": 1195337216,
+   "W1_device_and_CPU_ceiling": 16777216,
+   "control_slots": 119236,
+   "fixed_input_slots": 687000,
+   "host_metadata_headroom": 67108864,
+   "upload_staging_ceiling": 76920
+  },
+  "largest_first_input_abi": "af3b518c18f9287d4b480e6b70a46ff9d3dbf4f02383fe4f8d6d0dab3719854c",
+  "largest_first_rule": "max n*e_capacity among selected",
+  "limit": 68719476736,
+  "estimate_basis": "measured unique tail-padded full-frame pool physical storage (b1 1-lane pool, 1195337216 B measured at prefill in B11 block4 pool run); 60 GiB ledger hard limit unchanged"
+ },
+ "buckets": [
+  {
+   "input_abi_id": "b3c223907e0e955a527dbb904c6d4d4008b9c58d0aa9d2cbd6b185b5df33b6f6",
+   "n": 108,
+   "e_capacity": 8192,
+   "selected": true,
+   "rank": 1,
+   "derived": true,
+   "observed_full_sequence_count": null,
+   "observed_full_sequence_frequency": null,
+   "probability": null,
+   "representative_frame": "A01/initial/training/train/0/0/148",
+   "representative_payload": null,
+   "expected_P_k_charge": 1073741824,
+   "expected_charge_basis": {
+    "kind": "conservative 1GiB probe upper",
+    "input_abi": "b3c223907e0e955a527dbb904c6d4d4008b9c58d0aa9d2cbd6b185b5df33b6f6"
+   },
+   "row_bytes": 338640,
+   "template": {
+    "n": 108,
+    "e_capacity": 8192,
+    "input_specs": [
+     {
+      "name": "compact.atype",
+      "dtype": "torch.int64",
+      "shape": [
+       108
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "compact.node_index",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.n_node",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_index",
+      "dtype": "torch.int64",
+      "shape": [
+       2,
+       8192
+      ],
+      "stride": [
+       8192,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_vec",
+      "dtype": "torch.float64",
+      "shape": [
+       8192,
+       3
+      ],
+      "stride": [
+       3,
+       1
+      ],
+      "requires_grad": true
+     },
+     {
+      "name": "graph.edge_mask",
+      "dtype": "torch.bool",
+      "shape": [
+       8192
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "none.6",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.7",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.8",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.9",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.10",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.11",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.12",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.13",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "arg.14",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "arg.15",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     }
+    ],
+    "context": {
+     "case": "A01",
+     "data_role": "training",
+     "descriptor": "dense/native-gather/fusion16",
+     "mode": "train",
+     "model_buffer_generation": 0,
+     "optional": "complete field signature",
+     "participation": "W2-must-bind-actual-set",
+     "phase": "initial",
+     "rcut": 6.0,
+     "task": "Default",
+     "loss": null,
+     "model_buffer_generation_": null,
+     "source_checkpoint_sha256": null
+    }
+   },
+   "required_runtime_fields": [
+    "generated_forward_backward_sha256",
+    "actual_input_specs",
+    "actual_output_specs",
+    "actual_parameter_names_and_none_set",
+    "actual_AD_path",
+    "layout_alias_contract",
+    "device_runtime_identity",
+    "model_buffer_generation_and_bindings",
+    "input_constants"
+   ]
+  },
+  {
+   "input_abi_id": "af3b518c18f9287d4b480e6b70a46ff9d3dbf4f02383fe4f8d6d0dab3719854c",
+   "n": 108,
+   "e_capacity": 9216,
+   "selected": true,
+   "rank": 2,
+   "derived": true,
+   "observed_full_sequence_count": null,
+   "observed_full_sequence_frequency": null,
+   "probability": null,
+   "representative_frame": "A01/initial/training/train/0/0/219",
+   "representative_payload": null,
+   "expected_P_k_charge": 1073741824,
+   "expected_charge_basis": {
+    "kind": "conservative 1GiB probe upper",
+    "input_abi": "af3b518c18f9287d4b480e6b70a46ff9d3dbf4f02383fe4f8d6d0dab3719854c"
+   },
+   "row_bytes": 380624,
+   "template": {
+    "n": 108,
+    "e_capacity": 9216,
+    "input_specs": [
+     {
+      "name": "compact.atype",
+      "dtype": "torch.int64",
+      "shape": [
+       108
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "compact.node_index",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.n_node",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_index",
+      "dtype": "torch.int64",
+      "shape": [
+       2,
+       9216
+      ],
+      "stride": [
+       9216,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_vec",
+      "dtype": "torch.float64",
+      "shape": [
+       9216,
+       3
+      ],
+      "stride": [
+       3,
+       1
+      ],
+      "requires_grad": true
+     },
+     {
+      "name": "graph.edge_mask",
+      "dtype": "torch.bool",
+      "shape": [
+       9216
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "none.6",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.7",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.8",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.9",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.10",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.11",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.12",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.13",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "arg.14",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "arg.15",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     }
+    ],
+    "context": {
+     "case": "A01",
+     "data_role": "training",
+     "descriptor": "dense/native-gather/fusion16",
+     "mode": "train",
+     "model_buffer_generation": 0,
+     "optional": "complete field signature",
+     "participation": "W2-must-bind-actual-set",
+     "phase": "initial",
+     "rcut": 6.0,
+     "task": "Default",
+     "loss": null,
+     "model_buffer_generation_": null,
+     "source_checkpoint_sha256": null
+    }
+   },
+   "required_runtime_fields": [
+    "generated_forward_backward_sha256",
+    "actual_input_specs",
+    "actual_output_specs",
+    "actual_parameter_names_and_none_set",
+    "actual_AD_path",
+    "layout_alias_contract",
+    "device_runtime_identity",
+    "model_buffer_generation_and_bindings",
+    "input_constants"
+   ]
+  },
+  {
+   "input_abi_id": "95fb11f36907f5c9ac85424a632eeb9988096612df6ab7161cef8ac2094b97ea",
+   "n": 72,
+   "e_capacity": 5120,
+   "selected": true,
+   "rank": 3,
+   "derived": true,
+   "observed_full_sequence_count": null,
+   "observed_full_sequence_frequency": null,
+   "probability": null,
+   "representative_frame": "A01/initial/training/train/1/0/560",
+   "representative_payload": null,
+   "expected_P_k_charge": 1073741824,
+   "expected_charge_basis": {
+    "kind": "conservative 1GiB probe upper",
+    "input_abi": "95fb11f36907f5c9ac85424a632eeb9988096612df6ab7161cef8ac2094b97ea"
+   },
+   "row_bytes": 212400,
+   "template": {
+    "n": 72,
+    "e_capacity": 5120,
+    "input_specs": [
+     {
+      "name": "compact.atype",
+      "dtype": "torch.int64",
+      "shape": [
+       72
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "compact.node_index",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.n_node",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_index",
+      "dtype": "torch.int64",
+      "shape": [
+       2,
+       5120
+      ],
+      "stride": [
+       5120,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_vec",
+      "dtype": "torch.float64",
+      "shape": [
+       5120,
+       3
+      ],
+      "stride": [
+       3,
+       1
+      ],
+      "requires_grad": true
+     },
+     {
+      "name": "graph.edge_mask",
+      "dtype": "torch.bool",
+      "shape": [
+       5120
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "none.6",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.7",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.8",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.9",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.10",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.11",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.12",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.13",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "arg.14",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "arg.15",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     }
+    ],
+    "context": {
+     "case": "A01",
+     "data_role": "training",
+     "descriptor": "dense/native-gather/fusion16",
+     "mode": "train",
+     "model_buffer_generation": 0,
+     "optional": "complete field signature",
+     "participation": "W2-must-bind-actual-set",
+     "phase": "initial",
+     "rcut": 6.0,
+     "task": "Default",
+     "loss": null,
+     "model_buffer_generation_": null,
+     "source_checkpoint_sha256": null
+    }
+   },
+   "required_runtime_fields": [
+    "generated_forward_backward_sha256",
+    "actual_input_specs",
+    "actual_output_specs",
+    "actual_parameter_names_and_none_set",
+    "actual_AD_path",
+    "layout_alias_contract",
+    "device_runtime_identity",
+    "model_buffer_generation_and_bindings",
+    "input_constants"
+   ]
+  },
+  {
+   "input_abi_id": "13dab3e01a54035dd3c1ef18d986f3250d2ba3342b54983f5958adb3367a96f4",
+   "n": 72,
+   "e_capacity": 6144,
+   "selected": true,
+   "rank": 4,
+   "derived": true,
+   "observed_full_sequence_count": null,
+   "observed_full_sequence_frequency": null,
+   "probability": null,
+   "representative_frame": "A01/initial/training/train/1/0/42",
+   "representative_payload": null,
+   "expected_P_k_charge": 1073741824,
+   "expected_charge_basis": {
+    "kind": "conservative 1GiB probe upper",
+    "input_abi": "13dab3e01a54035dd3c1ef18d986f3250d2ba3342b54983f5958adb3367a96f4"
+   },
+   "row_bytes": 254384,
+   "template": {
+    "n": 72,
+    "e_capacity": 6144,
+    "input_specs": [
+     {
+      "name": "compact.atype",
+      "dtype": "torch.int64",
+      "shape": [
+       72
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "compact.node_index",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.n_node",
+      "dtype": "torch.int64",
+      "shape": [
+       1
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_index",
+      "dtype": "torch.int64",
+      "shape": [
+       2,
+       6144
+      ],
+      "stride": [
+       6144,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "graph.edge_vec",
+      "dtype": "torch.float64",
+      "shape": [
+       6144,
+       3
+      ],
+      "stride": [
+       3,
+       1
+      ],
+      "requires_grad": true
+     },
+     {
+      "name": "graph.edge_mask",
+      "dtype": "torch.bool",
+      "shape": [
+       6144
+      ],
+      "stride": [
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "none.6",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.7",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.8",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.9",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.10",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.11",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.12",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "none.13",
+      "type": "NoneType",
+      "value": "None"
+     },
+     {
+      "name": "arg.14",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     },
+     {
+      "name": "arg.15",
+      "dtype": "torch.float64",
+      "shape": [
+       1,
+       118,
+       1
+      ],
+      "stride": [
+       118,
+       1,
+       1
+      ],
+      "requires_grad": false
+     }
+    ],
+    "context": {
+     "case": "A01",
+     "data_role": "training",
+     "descriptor": "dense/native-gather/fusion16",
+     "mode": "train",
+     "model_buffer_generation": 0,
+     "optional": "complete field signature",
+     "participation": "W2-must-bind-actual-set",
+     "phase": "initial",
+     "rcut": 6.0,
+     "task": "Default",
+     "loss": null,
+     "model_buffer_generation_": null,
+     "source_checkpoint_sha256": null
+    }
+   },
+   "required_runtime_fields": [
+    "generated_forward_backward_sha256",
+    "actual_input_specs",
+    "actual_output_specs",
+    "actual_parameter_names_and_none_set",
+    "actual_AD_path",
+    "layout_alias_contract",
+    "device_runtime_identity",
+    "model_buffer_generation_and_bindings",
+    "input_constants"
+   ]
+  }
+ ],
+ "sampler": {
+  "batch_size": 1,
+  "seed": 42,
+  "numb_steps": null
+ },
+ "provenance": {
+  "derived": true,
+  "sig_source": ".worktrees/v9g-pool/submission/train/f6/f6-plans/A01-observations.json",
+  "sig_source_sha256": "f6fa7f5169b74b91fe0b5a8d1a5e2f27123c2e7a2af8c1a85cb059e5034a6296",
+  "note": "sig cloned from the b4 native observations with nf=1 / n=nloc / e_true=e+2; validated fail-closed by the first b1 pool run (native tap bitwise + cold admission)."
+ }
+}

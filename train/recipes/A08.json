@@ -1,0 +1,52 @@
+{
+  "description": "A08 stage-1 timing recipe",
+  "learning_rate": {
+    "decay_steps": 500,
+    "start_lr": 0.0001,
+    "stop_lr": 1e-08,
+    "type": "exp"
+  },
+  "loss": {
+    "limit_pref_e": 1.0,
+    "limit_pref_f": 1.0,
+    "limit_pref_v": 0.0,
+    "start_pref_e": 1.0,
+    "start_pref_f": 100.0,
+    "start_pref_v": 0.0,
+    "type": "ener"
+  },
+  "model": {
+    "descriptor": {
+      "type": "dpa4c"
+    },
+    "type_map": [
+      "Ag",
+      "Pd"
+    ]
+  },
+  "notes": "Stage 1: original public train/validation split; stage-1 timing recipe.",
+  "schema_version": "dpa-s5000-recipe-rc5-3",
+  "task": "A08",
+  "training": {
+    "disp_file": "lcurve.out",
+    "disp_freq": 1000,
+    "enable_compile": false,
+    "numb_steps": 30000,
+    "save_ckpt": "model.ckpt",
+    "save_freq": 30000,
+    "seed": 42,
+    "training_data": {
+      "batch_size": 1,
+      "systems": [
+        "data/train"
+      ]
+    },
+    "validation_data": {
+      "batch_size": 1,
+      "numb_btch": 1,
+      "systems": [
+        "data/validation"
+      ]
+    }
+  }
+}

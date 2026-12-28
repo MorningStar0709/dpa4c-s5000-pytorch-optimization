@@ -1,0 +1,1 @@
+{"XBLOCK": 8, "R0_BLOCK": 32, "num_warps": 8, "num_stages": 1, "configs_hash": "d5d2e64ea18f38cbf3568a4d4740a73ea30d3c57d0370d956e4423256da210d5", "found_by_coordesc": true, "time_taken_ms": 401, "triton_cache_hash": null}
