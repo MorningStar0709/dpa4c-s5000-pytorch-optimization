@@ -1,4 +1,4 @@
-"""Tests for provenance ledger accuracy, LICENSE partition, bilingual parity, metadata."""
+"""Tests for provenance ledger accuracy, LICENSE partition, README policy, metadata."""
 
 from __future__ import annotations
 
@@ -150,77 +150,91 @@ class ProvenanceAndLicenseTests(unittest.TestCase):
                 self.assertIn(pat, di, f".dockerignore missing {pat}")
 
 
-def table_signatures(md: str) -> list[list[tuple[int, int]]]:
-    """Return list of tables; each table is list of (row_index, col_count)."""
-    tables = []
-    cur = []
-    for line in md.splitlines():
-        if line.lstrip().startswith("|"):
-            cells = len(line.strip().strip("|").split("|"))
-            cur.append(cells)
-        else:
-            if cur:
-                tables.append(cur)
-                cur = []
-    if cur:
-        tables.append(cur)
-    return [[(i, c) for i, c in enumerate(t)] for t in tables]
+CJK_RE = re.compile("[\u4e00-\u9fff]")
+# Built from code points so this test file itself stays CJK-free (public-safety rule).
+ZH_AUTHOR_WORD = chr(0x4F5C) + chr(0x8005)
+ZH_PERSON_NAME = chr(0x5F20) + chr(0x7FFC) + chr(0x7FD4)
+ZH_HEADING_TEXT = chr(0x4E2D) + chr(0x6587) + chr(0x6807) + chr(0x9898)
+LATIN_PERSON_NAME = "Yixiang"
+AUTHOR_LINE_EN = re.compile(r"(?m)^[ \t]*(?:\*\*Author\b|Author:)")
 
 
-def fenced_blocks(md: str, lang: str) -> list[str]:
-    out = []
-    cur = None
-    for line in md.splitlines():
-        if cur is None and line.strip() == f"```{lang}":
-            cur = []
-        elif cur is not None and line.strip() == "```":
-            out.append("\n".join(cur))
-            cur = None
-        elif cur is not None:
-            cur.append(line)
-    assert cur is None
+def markdown_headings(text: str) -> list[str]:
+    """Return ATX Markdown heading lines, skipping fenced code blocks."""
+    out: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if line.strip().startswith("```"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if re.match(r"^#{1,6}[ \t]+\S", line):
+            out.append(line)
     return out
 
 
-class BilingualReadmeParityTests(unittest.TestCase):
-    def test_structure_tables_badges_commands_links_match(self):
+def readme_policy_issues(text: str, lang: str) -> list[str]:
+    """Return policy violations for one README text; an empty list means compliant.
+
+    Rules (no structural parity between the two languages is required):
+      * neither language may carry a personal author name;
+      * "en": zero CJK ideographs, no bold ``**Author`` label, no ``Author:`` line;
+      * "zh": every Markdown heading must contain at least one CJK ideograph and
+        the Chinese word for author must not appear anywhere.
+    """
+    issues: list[str] = []
+    if LATIN_PERSON_NAME in text:
+        issues.append("latin personal name present")
+    if ZH_PERSON_NAME in text:
+        issues.append("CJK personal name present")
+    if lang == "en":
+        if CJK_RE.search(text):
+            issues.append("CJK ideograph present in English README")
+        if "**Author" in text:
+            issues.append("bold Author label present")
+        if AUTHOR_LINE_EN.search(text):
+            issues.append("standalone Author: attribution line present")
+    elif lang == "zh":
+        for line in markdown_headings(text):
+            if not CJK_RE.search(line):
+                issues.append("non-Chinese Markdown heading: " + line)
+        if ZH_AUTHOR_WORD in text:
+            issues.append("Chinese word for author present")
+    else:
+        raise ValueError("unknown lang: " + lang)
+    return issues
+
+
+class ReadmePolicyTests(unittest.TestCase):
+    def test_english_readme_has_no_cjk_and_no_author_attribution(self):
+        en = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertEqual(readme_policy_issues(en, "en"), [])
+        self.assertIsNone(CJK_RE.search(en))
+
+    def test_chinese_readme_headings_are_all_natural_chinese(self):
+        zh = (ROOT / "README.zh.md").read_text(encoding="utf-8")
+        self.assertEqual(readme_policy_issues(zh, "zh"), [])
+        self.assertIsNotNone(CJK_RE.search(zh))
+        heads = markdown_headings(zh)
+        self.assertGreaterEqual(len(heads), 20)
+        for line in heads:
+            self.assertIsNotNone(CJK_RE.search(line), line)
+
+    def test_both_readmes_carry_required_facts_and_entrypoints(self):
         en = (ROOT / "README.md").read_text(encoding="utf-8")
         zh = (ROOT / "README.zh.md").read_text(encoding="utf-8")
 
-        # Low #2: identical table count, row count per table, and column counts.
-        t_en = table_signatures(en)
-        t_zh = table_signatures(zh)
-        self.assertEqual(len(t_en), len(t_zh), "README table count differs between EN and ZH")
-        for i, (a, b) in enumerate(zip(t_en, t_zh)):
-            self.assertEqual(a, b, f"table {i} row/column structure differs between EN and ZH")
-
-        h2_en = [l for l in en.splitlines() if l.startswith("## ")]
-        h2_zh = [l for l in zh.splitlines() if l.startswith("## ")]
-        self.assertEqual(len(h2_en), len(h2_zh), "H2 section count differs")
-        h3_en = [l for l in en.splitlines() if l.startswith("### ")]
-        h3_zh = [l for l in zh.splitlines() if l.startswith("### ")]
-        self.assertEqual(len(h3_en), len(h3_zh), "H3 section count differs")
-
-        # Commands inside ```bash blocks are identical in both files.
-        self.assertEqual(fenced_blocks(en, "bash"), fenced_blocks(zh, "bash"))
-        self.assertGreaterEqual(len(fenced_blocks(en, "bash")), 3)
-
-        # Badges identical.
-        self.assertIn(
-            "https://img.shields.io/badge/code%20DOI-10.5281%2Fzenodo.25712439-blue",
-            en,
-        )
-        self.assertIn(
-            "https://img.shields.io/badge/code%20DOI-10.5281%2Fzenodo.25712439-blue",
-            zh,
-        )
         for doc in (en, zh):
-            self.assertIn("[![Code DOI](https://img.shields.io/badge/code%20DOI-10.5281%2Fzenodo.25712439-blue)](https://doi.org/10.5281/zenodo.25712439)", doc)
+            self.assertIn(
+                "[![Code DOI](https://img.shields.io/badge/code%20DOI-10.5281%2Fzenodo.25712439-blue)](https://doi.org/10.5281/zenodo.25712439)",
+                doc,
+            )
             self.assertIn("https://img.shields.io/badge/report%20DOI-10.5281%2Fzenodo.25711200-blue", doc)
             for ident in (
                 "https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization",
                 "10.5281/zenodo.25712439",
-                "10.5281/zenodo.25712440",
+                "10.5281/zenodo.25715517",
                 "10.5281/zenodo.25711200",
                 "10.5281/zenodo.25711199",
                 "2.9060", "8.4757", "0.9964", "95.2102",
@@ -228,16 +242,14 @@ class BilingualReadmeParityTests(unittest.TestCase):
                 "0ac0cefbe442f1dba475756d74a614f14b19be4dc301776bef4b1594753b474c",
                 "caa84ac84bd93c9f7dc4c22120ae31b60f85a4f06040a47c10e205d61de22219",
                 "541300ba2c5e0a70440645a3cd112e92dfea7ee0",
-                "0ac0cef", "DPA_TRAIN_BASE_SCRIPT", "DPA_TRAIN_F6", "DPA_X1_AT",
+                "0ac0cef", "train/run_train.sh", "train/opt/run_train_opt.sh",
+                "infer/predict.sh", "scripts/audit_numbers.py",
+                "python3 -B -m unittest discover -s tests -t .",
+                "DPA_TRAIN_BASE_SCRIPT", "DPA_TRAIN_F6", "DPA_X1_AT",
                 "X7_SPLIT_S", "DPA_LOSS_FUSION", "DPA_INDUCTOR_TILING", "H1B_FAST_GUARD",
                 "DPA_AUTOTUNE_SEED", "DPA_B1_POOL",
             ):
                 self.assertIn(ident, doc, ident)
-
-        # EN README has zero CJK; ZH README has CJK.
-        cjk_re = re.compile("[\u4e00-\u9fff]")
-        self.assertIsNone(cjk_re.search(en))
-        self.assertIsNotNone(cjk_re.search(zh))
 
         # BL2 truth check: recursive JSON diff between A01.json and A01_V4.json is ONLY disp_freq.
         import json as _json
@@ -258,7 +270,7 @@ class BilingualReadmeParityTests(unittest.TestCase):
         for doc in (en, zh):
             self.assertIn("training.disp_freq", doc)
             self.assertIn("DPA_TRAIN_SYNC_ELIM", doc)
-            self.assertIn("81–87", doc)
+            self.assertIn("81\u201387", doc)
             self.assertIn("run_train_opt.sh", doc)
 
         # BL3: wrapper for _m existence-check module list extracted from run_train_opt.sh (29 names).
@@ -272,6 +284,64 @@ class BilingualReadmeParityTests(unittest.TestCase):
                 self.assertIn(mod, doc, f"README missing exact for _m module {mod}")
             for absent_mod in ("graph_preload_cache", "fast_guard", "metadata_census"):
                 self.assertIn(absent_mod, doc)
+
+
+class ReadmePolicyNegativeTests(unittest.TestCase):
+    """Negative cases proving the policy helpers actually catch bad READMEs."""
+
+    def test_english_heading_in_chinese_sample_is_flagged(self):
+        sample = "## Overview\n\n" + ZH_HEADING_TEXT + "\n"
+        issues = readme_policy_issues(sample, "zh")
+        self.assertTrue(issues)
+        self.assertTrue(any("non-Chinese Markdown heading" in i for i in issues), issues)
+
+    def test_author_attribution_lines_are_flagged(self):
+        zh_sample = "**" + ZH_AUTHOR_WORD + "：** Someone\n"
+        self.assertTrue(readme_policy_issues(zh_sample, "zh"))
+        en_sample = "**Author:** Someone\n"
+        issues_en = readme_policy_issues(en_sample, "en")
+        self.assertTrue(issues_en)
+        self.assertTrue(any("Author" in i for i in issues_en), issues_en)
+        en_line = "Author: Someone\n"
+        self.assertTrue(readme_policy_issues(en_line, "en"))
+
+    def test_personal_names_are_flagged(self):
+        self.assertTrue(readme_policy_issues(ZH_PERSON_NAME + "\n", "zh"))
+        self.assertTrue(readme_policy_issues(ZH_PERSON_NAME + "\n", "en"))
+        self.assertTrue(readme_policy_issues(LATIN_PERSON_NAME + "\n", "zh"))
+        self.assertTrue(readme_policy_issues(LATIN_PERSON_NAME + "\n", "en"))
+
+    def test_chinese_author_word_in_prose_is_flagged(self):
+        sample = "## " + ZH_HEADING_TEXT + "\n\n" + ZH_AUTHOR_WORD + "\n"
+        issues = readme_policy_issues(sample, "zh")
+        self.assertTrue(issues)
+        self.assertTrue(any("author" in i for i in issues), issues)
+
+    def test_cjk_in_english_sample_is_flagged(self):
+        self.assertTrue(readme_policy_issues(ZH_HEADING_TEXT + "\n", "en"))
+
+    def test_fenced_bash_comment_is_not_treated_as_heading(self):
+        sample = (
+            "## " + ZH_HEADING_TEXT + "\n\n"
+            "```bash\n"
+            "# English comment inside a fence\n"
+            "sha256sum train/opt/run_train_opt.sh\n"
+            "```\n"
+        )
+        self.assertEqual(markdown_headings(sample), ["## " + ZH_HEADING_TEXT])
+        self.assertEqual(readme_policy_issues(sample, "zh"), [])
+        fence_only = "```bash\n# only a comment\n```\n"
+        self.assertEqual(markdown_headings(fence_only), [])
+
+    def test_compliant_samples_return_no_issues(self):
+        en_ok = "# Title\n\n## Overview\n\nAll English prose, no attribution line.\n"
+        self.assertEqual(readme_policy_issues(en_ok, "en"), [])
+        zh_ok = "# " + ZH_HEADING_TEXT + "\n\n## " + ZH_HEADING_TEXT + "\n\n### " + ZH_HEADING_TEXT + "\n"
+        self.assertEqual(readme_policy_issues(zh_ok, "zh"), [])
+
+    def test_unknown_language_is_rejected(self):
+        with self.assertRaises(ValueError):
+            readme_policy_issues("x", "fr")
 
 
 class MetadataDraftTests(unittest.TestCase):

@@ -3,20 +3,19 @@
 [![Code DOI](https://img.shields.io/badge/code%20DOI-10.5281%2Fzenodo.25712439-blue)](https://doi.org/10.5281/zenodo.25712439) [![Report DOI](https://img.shields.io/badge/report%20DOI-10.5281%2Fzenodo.25711200-blue)](https://doi.org/10.5281/zenodo.25711200)
 
 [English](README.md) | 简体中文  
-**作者：** Yixiang Zhang（张翼翔）  
-**许可证：** Python 脚本、shell 脚本、`Makefile`、Dockerfile 构建脚本以及机器生成的训练配置/计划产物采用 MIT License；报告正文、LaTeX/TikZ 源码、图、整理后的数据以及文档/元数据采用 CC BY 4.0。许可证全文见 [LICENSE-MIT](LICENSE-MIT) 与 [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0)；互不重叠的逐文件归属表见 [LICENSE](LICENSE)。
+**许可证：** Python 脚本、shell 脚本、`Makefile`、Dockerfile 构建脚本，以及机器生成的训练配置与计划产物，采用 MIT License；报告正文、LaTeX/TikZ 源码、图、整理后的数据，以及文档与元数据，采用 CC BY 4.0。许可证全文见 [LICENSE-MIT](LICENSE-MIT) 与 [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0)，逐文件归属表见 [LICENSE](LICENSE)（两组互不重叠）。
 
-本仓库同时包含面向 Moore Threads MTT S5000 GPU 的 **DPA4C v9af 实现代码（提交 attempt `173827`）** 与配套的**技术报告**（`report.pdf`、LaTeX 源码、图、整理后的 CSV 与数字审计台账），而不是只有报告源码的归档。训练 bundle 载荷（`train/run_train.sh`、`train/opt/run_train_opt.sh`、`train/f6/`、配方、bucket plan、计划数组与 AutotuneCache 调优种子）、推理脚本 `infer/predict.sh`、自洽的兜底镜像层（`image/`）、溯源台账（`provenance/`）以及可在 CPU 上运行的单元测试（`tests/`）都是本仓的一等内容。
+本仓同时收录两部分内容：面向 Moore Threads MTT S5000 GPU 的 **DPA4C v9af 实现代码（提交 attempt `173827`）**，以及配套的**技术报告**（`report.pdf`、LaTeX 源码、图、整理后的 CSV 与数字审计台账）。它不是只放报告源码的归档——训练 bundle 载荷（`train/run_train.sh`、`train/opt/run_train_opt.sh`、`train/f6/`、配方、bucket plan、计划数组与 AutotuneCache 调优种子）、推理脚本 `infer/predict.sh`、自洽的兜底镜像层（`image/`）、溯源台账（`provenance/`）和能在 CPU 上跑的单元测试（`tests/`）都是本仓的一等内容。
 
-## Overview
+## 概述
 
-本工作研究在标准 **PyTorch 2.9 / `torch_musa`** 训练栈内对 Moore Threads MTT S5000 GPU 上的 DPA4C 做**框架层**优化：不手写 MUSA C++ 设备核（`.mu` 文件），也不重写整个引擎。集成栈中唯一的自研核函数是 `EnergyLoss` 融合使用的**两个 Triton FP64 核**（自定义 `autograd.Function` 内的前向与反向核），属于 Python/Triton 算子层组件。
+本工作做的是**框架层**优化：在标准 **PyTorch 2.9 / `torch_musa`** 训练栈内提升 Moore Threads MTT S5000 GPU 上的 DPA4C 训练效率，既不手写 MUSA C++ 设备核（`.mu` 文件），也不重写引擎。整个集成栈里唯一的自研核函数，是 `EnergyLoss` 融合用到的**两个 Triton FP64 核**（前向与反向都包在自定义 `autograd.Function` 里），属于 Python/Triton 算子层组件。
 
-训练栈建立在官方锁定基线镜像及其内置官方 F6 整机图训练交付 overlay（`/opt/dpa4-delivery/f6/overlay.tar.gz`）之上，再叠加我们在 `train/f6/` 下的自研注入、算子与编译器配置模块。官方 F6 overlay 模块（`production_runtime.py`、`production_builder.py`、`capture_lease.py` 等）来自**官方镜像交付，不在本仓**。推理基本沿用官方路径：MD/LAMMPS 推理使用官方 starter `md.sh` 且逐字节未改（本仓不二次分发）；`infer/predict.sh` 只增加了可选的 `DP_TRITON_INFER` 开关（默认 `0`，关闭）与可选 stderr 遥测段。因此我们的加速来自**训练**（`S_train=8.4757`），而非推理（`S_infer=0.9964`）。
+训练栈的底座是官方锁定基线镜像，以及镜像内置的官方 F6 整机图训练 overlay（`/opt/dpa4-delivery/f6/overlay.tar.gz`）；在此之上叠加我们在 `train/f6/` 下自研的注入、算子与编译器配置模块。官方 F6 overlay 的核心模块（`production_runtime.py`、`production_builder.py`、`capture_lease.py` 等）属于**官方镜像交付，不在本仓**。推理侧基本沿用官方路径：MD/LAMMPS 推理直接用官方 starter `md.sh`，逐字节未改（本仓不二次分发）；`infer/predict.sh` 只多了一个默认关闭的 `DP_TRITON_INFER` 开关（默认 `0`）和一段可选的 stderr 遥测。所以加速来自**训练**（`S_train=8.4757`），不是推理（`S_infer=0.9964`）。
 
-报告的范围边界保持不变：L1–L8 杠杆都在 PyTorch/`torch_musa` 图捕获、Inductor 配置、静态池驻留、Triton 算子融合与 Python 编排层内工作。报告把**算子图天花板（operator–graph ceiling）**形式化为当前软硬件栈上标准算子/捕获栈的**工程软天花板**，而**不是**硬件物理极限。
+报告的边界没有变：L1–L8 全部工作在 PyTorch/`torch_musa` 的图捕获、Inductor 配置、静态池驻留、Triton 算子融合与 Python 编排这几层之内。报告把**算子图天花板（operator–graph ceiling）**定性为当前软硬件栈上标准算子/捕获栈的**工程软天花板**，而**不是**硬件物理极限。
 
-### Headline official results and boundary
+### 官方成绩与边界说明
 
 | 指标 / 榜单 | v9af（`attempt 173827`） | 对照 / 说明 |
 |---|---|---|
@@ -28,9 +27,9 @@
 | 修订版隐藏 B 榜（50 卡） | 不在 19 个合规终榜名额之内 | 官方终榜报告（2026-12-24）：组织方取消两个跨账号复用提交账号资格后剩 19 个合规条目；v9af 不在其中 |
 | B 榜头部条目（背景对照） | 第 1 名 `164.31`、第 2 名 `158.30` | 第 1 名 `train 732.64 / infer 36.85`；第 2 名 `train 695.71 / infer 36.02`（50 卡几何均值，与 A 榜口径不可逐项相减） |
 
-为什么我们的 `S_total=2.9060` 与头部自研核引擎（B 榜 `164.31` / `158.30`）相差约两个数量级？报告第 8 节将本栈与赛后公开的仓库 `lhhhappy/dpa4c-mtt-s5000` 对比，commit 为 `541300ba2c5e0a70440645a3cd112e92dfea7ee0`（MIT 许可证，2026-12-24 发布）。报告静态清点了该仓库：**30 个 `.mu` 文件共 20,972 行 MUSA C++**，外加 **35 个 `.py` 文件共 12,799 行 Python**（运行时经 `libmtrtc` 编译）。该引擎绕开 muBLAS 与算子图假设，在核内执行 FP16 WMMA（FP32 主权重/动量），每 500–1000 步才重进一次 Python 重放多步图，并预计算几何量。其 A 榜提交达到 `S_total=162.4367`（A 榜第 1/142，`S_train=706.1315`、`S_infer=37.3665`、应用分 `95.4931`——应用分仅比我们高 `0.28` 分），B 榜排名第 2（`158.30`）。本仓不 vendored 该仓库的任何 `.mu` 源码。完整推导与启动次数桥接见 [report.pdf](report.pdf)（[Report DOI `10.5281/zenodo.25711200`](https://doi.org/10.5281/zenodo.25711200)）与 `report/sections/08-beyond-operator-graph.tex`。
+为什么我们的 `S_total=2.9060` 与头部自研核引擎（B 榜 `164.31` / `158.30`）差了约两个数量级？报告第 8 节把本栈与赛后公开的 `lhhhappy/dpa4c-mtt-s5000` 仓库做了对照，commit 为 `541300ba2c5e0a70440645a3cd112e92dfea7ee0`（MIT 许可证，2026-12-24 发布）。报告静态清点了该仓库：**30 个 `.mu` 文件共 20,972 行 MUSA C++**，外加 **35 个 `.py` 文件共 12,799 行 Python**（运行时经 `libmtrtc` 编译）。这套引擎绕开 muBLAS 与算子图假设，在核内做 FP16 WMMA（FP32 主权重与动量），每 500–1000 步才重进一次 Python 重放多步图，并把几何量预先算好。它的 A 榜提交达到 `S_total=162.4367`（A 榜第 1/142，`S_train=706.1315`、`S_infer=37.3665`、应用分 `95.4931`——应用分只比我们高 `0.28` 分），B 榜排第 2（`158.30`）。本仓不引入该仓库的任何 `.mu` 源码。完整推导与启动次数桥接见 [report.pdf](report.pdf)（[Report DOI `10.5281/zenodo.25711200`](https://doi.org/10.5281/zenodo.25711200)）与 `report/sections/08-beyond-operator-graph.tex`。
 
-## Repository layout
+## 仓库结构
 
 | 路径 | 内容 |
 |---|---|
@@ -50,11 +49,11 @@
 | `Makefile`、`requirements.txt` | 构建/测试/审计/打包目标，以及 `matplotlib>=3.7` 依赖（`scripts/audit_numbers.py` 与 `tests/test_audit_numbers.py` 会加载绘图脚本，因此运行它们和重新生成图都需要）。 |
 | `LICENSE`、`LICENSE-MIT`、`LICENSE-CC-BY-4.0`、`NOTICE.md`、`.gitignore`、`.dockerignore` | 双许可声明与许可证正文、来源归属声明，以及本地官方文件的忽略规则。 |
 
-## Levers and module map
+## 优化杠杆与代码模块
 
-报告第 4 节（`report/sections/04-levers.tex`）的最终采纳结论：**L1 pool+X7**（L2 与 L1 重叠、不叠加），L3 家族的**仅 A08 守卫快路径**（`h1b_fast_guard`，A08 默认开，A01/G06 保留官方 guard），全任务 **L6** 损失融合，A01/G06 的 **L7** Inductor tiling，以及 G06 的 **L8** 离线调优种子；**L4**、**L5** 与 L3 早期 pre-stamp `slim_guard` 变体未作为独立臂采纳。在 v9af 上，包装器除了 A01 之外，还对 **G06** 正式配方默认开启 X1 坐标下降编译器调优（与 G06 AutotuneCache 种子一起），把官方 G06 训练比值从 `6.6600`（v9ad）提高到 `7.8374`（`+17.68%`，见报告表 1）。
+报告第 4 节（`report/sections/04-levers.tex`）给出的最终采纳结论是：**L1 pool+X7**（L2 与 L1 能力重叠，不叠加）；L3 家族只保留**仅 A08 生效的守卫快路径**（`h1b_fast_guard`，A08 默认开，A01/G06 仍用官方 guard）；**L6** 损失融合在全部任务上启用；**L7** Inductor tiling 用在 A01/G06；**L8** 离线调优种子用在 G06。**L4**、**L5** 以及 L3 早期的 pre-stamp `slim_guard` 变体都没有作为独立臂采纳。在 v9af 上，包装器除了 A01，还对 **G06** 正式配方默认打开 X1 坐标下降编译器调优（与 G06 AutotuneCache 种子一起用），把官方 G06 训练比值从 `6.6600`（v9ad）拉到 `7.8374`（`+17.68%`，见报告表 1）。
 
-### Report levers and final adoption
+### 各杠杆的机制与最终采纳情况
 
 | 杠杆 | 机制 | v9af 中的状态 |
 |---|---|---|
@@ -69,11 +68,11 @@
 | L7（Inductor tiling 配置） | 在 `torch.compile`、`compile_fx` 与 `Scheduler.__init__` 三处重施加 `max_fusion_size=64`、`triton.max_tiles=2`、`prefer_nd_tiling`、`tile_reductions`、`persistent_reductions=True` | **在 A01、G06 采纳，A08 关闭**（默认 `DPA_INDUCTOR_TILING_TASKS=A01,G06`） |
 | L8 / X1（离线坐标下降调优与缓存种子） | 离线 CD 产出启动几何 `.best_config` 缓存，运行时 `AutotuneCache` 命中后跳过在线重调优；X1 在预算允许时为冷编译开启 Inductor `coordinate_descent_tuning` | **采纳 L8 G06 种子（615 个 `.best_config` 文件）**；**X1 对 A01 与 G06 正式配方默认开**（`numb_steps>=2000`），**对 A08 默认关**（冷调优会超出 1800 s 超时） |
 
-关于代码与报告 L1/L4 标签的说明：报告第 4 节文字与示意图在讲 L1 池驻留时画的是图外 compose 形态，第 6 节独立 L4 臂讲的是更早期未对齐采样器的图内实验。本仓交付的 v9af `train/f6/b1_inject.py` 与 `run_train_opt.sh` 注入块默认值（`DPA_B1_POOL=1`）采用的是之后 v9g+ 的 **H1b 图内 gather/compose** 接线：原生 `FrameIdSampler` 给出帧 ID，池 gather 与定形组合在重新做冷准入的捕获桶图内执行，原生 Adam eager/foreach 在图外执行；`DPA_B1_POOL=0` 关闭 B1 注入回到仅 F6 链。本 README 如实按代码实际接线说明，并同时指向代码 docstring 与报告对应章节供读者核对完整背景。
+代码与报告在 L1/L4 标签上的差异说明：报告第 4 节的文字和示意图讲 L1 池驻留时，画的是图外 compose 形态；第 6 节的独立 L4 臂讲的是更早期、采样器未对齐的图内实验。本仓交付的 v9af `train/f6/b1_inject.py` 与 `run_train_opt.sh` 注入块默认值（`DPA_B1_POOL=1`）走的是之后 v9g+ 的 **H1b 图内 gather/compose** 接线：原生 `FrameIdSampler` 只给帧 ID，池 gather 与定形组合在重新冷准入的捕获桶图内完成，原生 Adam eager/foreach 在图外执行；`DPA_B1_POOL=0` 则关闭 B1 注入，回到仅 F6 的链路。本 README 按代码实际接线如实说明，完整背景请对照代码 docstring 与报告相应章节。
 
-### File-level module map
+### 逐文件模块清单
 
-下表覆盖全部 16 个 `train/f6/*.py` 文件以及包装器、入口和数据型载荷目录（其中 14 个 `.py` 为自研，`population_samples.py` 与 `preload_graphs.py` 为官方同名 overlay 模块的 `f6-adapt` 适配版，见 `NOTICE.md`）。官方 overlay 核心模块属于官方镜像 F6 交付（`/opt/dpa4-delivery/f6/overlay.tar.gz`），其磁盘字节从不被修改。精确的存在性检查范围（BL3）：解包并拷贝载荷到 `/dev/shm/f6` 后，包装器的 `for _m in ...; do` 循环（`run_train_opt.sh` 第 157–166 行）只检查 **29 个模块 `.py` 文件**是否存在，完整清单为：`production_runtime`, `production_builder`, `g1_bucket`, `capture_lease`, `cold_admission`, `preload_overlay`, `t1_overlay`, `joint_compaction`, `edge_certificate`, `f6_inject`, `population_samples`, `preload_graphs`, `formal_telemetry`, `h1b_inject`, `h1b_frameid`, `capacity_patch`, `h1b_frameid_a08`, `b1_inject`, `h1b_a01_ops`, `x7_splitk`, `x1_at`, `h1b_fast_guard`, `inductor_tiling`, `autotune_seed_install`, `tail_padding`, `input_pool`, `sampler_state`, `map_plan`, `checked_plan`。不在该 29 项循环清单内的官方模块包括 `graph_preload_cache`（由 `preload_graphs.py` 运行时从镜像路径 import）、`fast_guard`（官方 overlay 守卫模块；我们自己的 `h1b_fast_guard` **在**循环内）和 `metadata_census`（由 `f6_inject.py` 在 `try/except` 中 import）；`loss_fusion` 同样会被 `cp` 拷入 `/dev/shm/f6`，但由 `f6_inject` hook 导入而不在 `for _m` 清单里。
+下表覆盖全部 16 个 `train/f6/*.py` 文件，以及包装器、入口和数据型载荷目录（其中 14 个 `.py` 为自研，`population_samples.py` 与 `preload_graphs.py` 是官方同名 overlay 模块的 `f6-adapt` 适配版，见 `NOTICE.md`）。官方 overlay 核心模块属于官方镜像的 F6 交付（`/opt/dpa4-delivery/f6/overlay.tar.gz`），磁盘上的字节从不被改动。存在性检查的精确范围（BL3）：解包并把载荷拷进 `/dev/shm/f6` 之后，包装器的 `for _m in ...; do` 循环（`run_train_opt.sh` 第 157–166 行）只检查 **29 个模块 `.py` 文件**是否齐全，完整清单是：`production_runtime`, `production_builder`, `g1_bucket`, `capture_lease`, `cold_admission`, `preload_overlay`, `t1_overlay`, `joint_compaction`, `edge_certificate`, `f6_inject`, `population_samples`, `preload_graphs`, `formal_telemetry`, `h1b_inject`, `h1b_frameid`, `capacity_patch`, `h1b_frameid_a08`, `b1_inject`, `h1b_a01_ops`, `x7_splitk`, `x1_at`, `h1b_fast_guard`, `inductor_tiling`, `autotune_seed_install`, `tail_padding`, `input_pool`, `sampler_state`, `map_plan`, `checked_plan`。不在这个 29 项清单里的官方模块有 `graph_preload_cache`（由 `preload_graphs.py` 在运行时从镜像路径 import）、`fast_guard`（官方 overlay 守卫模块；我们自己的 `h1b_fast_guard` **在**清单内）和 `metadata_census`（由 `f6_inject.py` 在 `try/except` 里 import）；`loss_fusion` 同样会被 `cp` 进 `/dev/shm/f6`，但由 `f6_inject` 的 hook 导入，不在 `for _m` 清单里。
 
 | 文件 / 目录 | 在 v9af 中的职责（依据源码 docstring 与代码核实） |
 |---|---|
@@ -100,15 +99,15 @@
 | `train/f6/f6-plans/` | 机器生成的 plan 观测数据：3 个顶层 `*-observations.json` 文件，加上 3 个子目录（`A01-payloads/`、`A08-payloads/`、`G06-payloads/`）中的 19 个逐 payload 签名 `.json` 文件与 19 个对应的 `.npz` 计划数组；由包装器拷入 `/dev/shm/f6-plans`。只含计划张量/几何索引与输入/标签标记，不含模型权重。 |
 | `train/f6/autotune_seed/` | 615 个 `.best_config` 纯标量 Triton 调优文件（XBLOCK/YBLOCK/R0_BLOCK/`num_warps`/`num_stages` 及缓存簿记哈希，`found_by_coordesc=True`，总计约 132 KB），外加 `manifest.json`（逐文件大小、SHA-256、镜像、配方与重生成溯源说明）。 |
 
-## Running on MTT S5000 (official environment)
+## 在 MTT S5000 上运行（官方环境）
 
-训练需要官方比赛环境（Bohrium Pod 或等价官方评测镜像）与 Moore Threads S5000 GPU。没有 Bohrium/官方镜像权限的外部读者**无法**在本地工作站上复现 S5000 GPU 训练；但他们可以完整运行下一节的全部 CPU 离线检查。
+训练需要官方比赛环境（Bohrium Pod 或等价的官方评测镜像）加 Moore Threads S5000 GPU。没有 Bohrium/官方镜像权限的外部读者**没法**在本地工作站上复现 S5000 GPU 训练，但下一节的全部 CPU 离线检查都能跑。
 
-### Step 1: official image and F6 overlay check
+### 第 1 步：确认官方镜像与 F6 overlay
 
 - 官方锁定基线镜像：`registry.dp.tech/dptech/dp/native/prod-4666715/4591218/dpa4-s5000-baseline:t4-r4-20261208`。
-- 提交所用容器镜像（`image.ref`）：`registry.dp.tech/dptech/dp/native/prod-4864231/4784063/dpa4-s5000-opt:v8`，OCI digest `sha256:96a03ba14906b211b3366a69ce5606be56d217dda7c8af7e8d7408fd5e9e49b7`。v9af 的训练载荷没有重建镜像：实际生效的包装器与载荷由 bundle 的 `train/` 目录提供（见 `image/README.md`）。
-- 官方 F6 交付包 `/opt/dpa4-delivery/f6/overlay.tar.gz` **本来就内置在官方 `t4-r4-20261208` 基线镜像中**（已在直接以该基线启动的 Pod 上核实；SHA-256 `8ecbaf9b5be9a1ff0f1b02c68a51f5e0ec5c90849b21b532129c7d55195842ca`）。在容器内确认它存在：
+- 提交所用的容器镜像（`image.ref`）：`registry.dp.tech/dptech/dp/native/prod-4864231/4784063/dpa4-s5000-opt:v8`，OCI digest `sha256:96a03ba14906b211b3366a69ce5606be56d217dda7c8af7e8d7408fd5e9e49b7`。v9af 没有为训练载荷重建镜像：实际生效的包装器与载荷由 bundle 的 `train/` 目录提供（见 `image/README.md`）。
+- 官方 F6 交付包 `/opt/dpa4-delivery/f6/overlay.tar.gz` **本来就在官方 `t4-r4-20261208` 基线镜像里**（已在直接以该基线启动的 Pod 上核实；SHA-256 `8ecbaf9b5be9a1ff0f1b02c68a51f5e0ec5c90849b21b532129c7d55195842ca`）。进容器先确认它在：
 
 ```bash
 test -f /opt/dpa4-delivery/f6/overlay.tar.gz && ls -l /opt/dpa4-delivery/f6/overlay.tar.gz
@@ -116,11 +115,11 @@ sha256sum /opt/dpa4-delivery/f6/overlay.tar.gz
 # Expected SHA-256: 8ecbaf9b5be9a1ff0f1b02c68a51f5e0ec5c90849b21b532129c7d55195842ca
 ```
 
-### Step 2: official pristine run_train_base.sh placement
+### 第 2 步：放好官方原版 run_train_base.sh
 
-`train/opt/run_train_opt.sh` 从不修改 `/opt` 下的官方文件。它会对**官方 pristine `run_train_base.sh`**（`ga-20261211-r3` starter `run_train.sh` 副本，SHA-256 `0ac0cefbe442f1dba475756d74a614f14b19be4dc301776bef4b1594753b474c`）生成一份临时派生副本，在派生**前后**各核验一次 SHA-256 并检查锚点字符串，任何不一致都以**退出码 `2`** 拒绝。
+`train/opt/run_train_opt.sh` 从不改 `/opt` 下的官方文件。它的做法是给**官方原版 `run_train_base.sh`**（`ga-20261211-r3` starter 里 `run_train.sh` 的副本，SHA-256 `0ac0cefbe442f1dba475756d74a614f14b19be4dc301776bef4b1594753b474c`）生成一份临时派生副本，派生**前后**各核一次 SHA-256 并检查锚点字符串，任何不一致都以**退出码 `2`** 拒绝。
 
-由于该文件属于官方 starter 材料，本仓**不二次分发**。请从你持有的官方 `ga-20261211-r3` starter 包中取得它并核对：
+由于这个文件属于官方 starter 材料，本仓**不二次分发**。请从你手上的官方 `ga-20261211-r3` starter 包里取出来并核对：
 
 ```bash
 # Set this to your local official starter copy (outside this repo or inside train/opt/):
@@ -129,15 +128,15 @@ sha256sum "$OFFICIAL_BASE"
 # Expected: 0ac0cefbe442f1dba475756d74a614f14b19be4dc301776bef4b1594753b474c
 ```
 
-有两种受支持的就位方式，其优先级严格按 `run_train_opt.sh` 第 38–49 行代码执行：
+两种受支持的就位方式，优先级完全按 `run_train_opt.sh` 第 38–49 行的代码走：
 
-- **方式 A — 使用 `DPA_TRAIN_BASE_SCRIPT` 环境变量（不拷入 `train/opt/`）**，在 `bash train/run_train.sh ...` 中可用的条件是 **`train/opt/run_train_base.sh` 不存在**（直接调用 `bash train/opt/run_train_opt.sh ...` 时也生效）。原因：`run_train.sh` 委派时会设置 `DPA_OPT_DELEGATED=1` 和 `DPA_OPT_TRAIN_DIR=<bundle>/train/opt`；`run_train_opt.sh` 第 38 行判断 `DPA_OPT_DELEGATED == 1 && -f "${_OPT_TRAIN_DIR}/run_train_base.sh"`，当该文件不存在时条件为假，进入 `else` 分支读取 `DPA_TRAIN_BASE_SCRIPT`（第 43–48 行）。反之，若 `train/opt/run_train_base.sh` 已存在且你经由 `run_train.sh` 运行，`_OPT_TRAIN_DIR` 下的同名文件优先于 `DPA_TRAIN_BASE_SCRIPT`。若 `DPA_TRAIN_BASE_SCRIPT` 非空但指向不存在的文件，会 fail-closed 退出 `2`，不会静默换用其他脚本。
+- **方式 A — 用 `DPA_TRAIN_BASE_SCRIPT` 环境变量（不往 `train/opt/` 里拷文件）**：在 `bash train/run_train.sh ...` 下可用的前提是 **`train/opt/run_train_base.sh` 不存在**（直接调 `bash train/opt/run_train_opt.sh ...` 时同样生效）。原因是：`run_train.sh` 委派时会设 `DPA_OPT_DELEGATED=1` 和 `DPA_OPT_TRAIN_DIR=<bundle>/train/opt`，`run_train_opt.sh` 第 38 行判断 `DPA_OPT_DELEGATED == 1 && -f "${_OPT_TRAIN_DIR}/run_train_base.sh"`；该文件不存在时条件为假，落到 `else` 分支去读 `DPA_TRAIN_BASE_SCRIPT`（第 43–48 行）。反过来，只要 `train/opt/run_train_base.sh` 存在且你经由 `run_train.sh` 运行，`_OPT_TRAIN_DIR` 下的同名文件就优先于 `DPA_TRAIN_BASE_SCRIPT`。如果 `DPA_TRAIN_BASE_SCRIPT` 非空却指向不存在的文件，会 fail-closed 退出 `2`，不会悄悄换用别的脚本。
 
   ```bash
   export DPA_TRAIN_BASE_SCRIPT="$OFFICIAL_BASE"
   ```
 
-- **方式 B — 直接拷到包装器旁 `train/opt/run_train_base.sh`**：`train/opt/run_train_base.sh` 已写入 `.gitignore` 和 `.dockerignore`，git 和 `image/Dockerfile` 构建都不会收入它。执行 `bash train/run_train.sh ...` 时 `_OPT_TRAIN_DIR` 为 `train/opt` 且 `DPA_OPT_DELEGATED=1`，第 38 行会选中 `train/opt/run_train_base.sh` 并核对其 SHA-256。两种方式进入的是同一个包装器派生路径。注意：放入官方原件后若运行 `check_public_safety.py`，它会按红线拒绝官方文件字节出现在目录中——本地跑训练与发布前扫描请分开进行（见下文说明）。
+- **方式 B — 直接拷到包装器旁边，命名 `train/opt/run_train_base.sh`**：该路径已写进 `.gitignore` 和 `.dockerignore`，git 与 `image/Dockerfile` 构建都不会把它收进去。执行 `bash train/run_train.sh ...` 时 `_OPT_TRAIN_DIR` 就是 `train/opt` 且 `DPA_OPT_DELEGATED=1`，第 38 行会选中它并核对 SHA-256。两种方式最终进入同一个包装器派生路径。提醒一句：本地放了官方原件之后不要跑发布前扫描，`check_public_safety.py` 按设计会拒绝官方文件字节出现在目录里——本地训练和发布前扫描请分开做。
 
   ```bash
   cp "$OFFICIAL_BASE" train/opt/run_train_base.sh
@@ -145,9 +144,9 @@ sha256sum "$OFFICIAL_BASE"
   sha256sum train/opt/run_train_base.sh
   ```
 
-### Step 3: official md.sh placement and inference entrypoints
+### 第 3 步：放好官方 md.sh 与推理入口
 
-v9af 的 MD/LAMMPS 分子动力学推理脚本 `infer/md.sh` 与官方 starter `asset/starter/md.sh` **逐字节相同**（SHA-256 `caa84ac84bd93c9f7dc4c22120ae31b60f85a4f06040a47c10e205d61de22219`）。早期 v9p 加进 `md.sh` 的捕获 shim 已在 v9ad 移除（L5 推理捕获未集成）。请从你的官方赛题包拷贝（它已被 git 与 docker 忽略；同理，本地放入官方 `md.sh` 后若要跑发布前公共安全扫描，应先移到仓外或在干净检出上扫描，因为扫描器按设计拒绝官方原件字节入库）：
+v9af 的 MD/LAMMPS 分子动力学推理脚本 `infer/md.sh` 与官方 starter `asset/starter/md.sh` **逐字节相同**（SHA-256 `caa84ac84bd93c9f7dc4c22120ae31b60f85a4f06040a47c10e205d61de22219`）。早期 v9p 往 `md.sh` 里加的捕获 shim 已在 v9ad 移除（L5 推理捕获未集成）。请从你的官方赛题包拷贝（它同样被 git 与 docker 忽略；本地放入官方 `md.sh` 后若要跑发布前公共安全扫描，请先把它移出目录，或在干净检出上扫描，因为扫描器按设计拒绝官方原件字节入库）：
 
 ```bash
 cp /path/to/official/asset/starter/md.sh infer/md.sh
@@ -155,11 +154,11 @@ sha256sum infer/md.sh
 # Expected: caa84ac84bd93c9f7dc4c22120ae31b60f85a4f06040a47c10e205d61de22219
 ```
 
-`infer/predict.sh`（随仓分发，与 v9af 提交逐字节一致）实现流式 `dpa4-predict-stream/1.0` 入口（`bash infer/predict.sh --serve --model <MODEL_PT>`）。与官方 starter `predict.sh`（SHA-256 `989f9849853c11e4fe7765f6d1b2602633e7220beb7a9e65716c5b7d722e3c69`）相比，它只多了两段共 36 行：shell 中导出 `DP_TRITON_INFER="${DP_TRITON_INFER:-0}"` 与 `DPA_INFER_REPO_ROOT`，以及向 stderr 打印 `PREDICT_TELEMETRY` 的 Python 段。该遥测段尝试 `from tools.dpa.infer_opt import collect_predict_telemetry`（并检查 `<repo>/tools/dpa/infer_opt` 目录）——由于本仓刻意不包含 `tools/` 目录，该 import 会抛出 `ImportError`，被 `try/except Exception` 捕获后**自动落入内置 fallback 字典**（包含设备/backend 与环境变量值）。stdout 的 JSON 协议完全不变，默认 `DP_TRITON_INFER=0` 保持官方 eager 推理路径。
+`infer/predict.sh`（随仓分发，与 v9af 提交逐字节一致）实现的是流式 `dpa4-predict-stream/1.0` 入口（`bash infer/predict.sh --serve --model <MODEL_PT>`）。和官方 starter `predict.sh`（SHA-256 `989f9849853c11e4fe7765f6d1b2602633e7220beb7a9e65716c5b7d722e3c69`）相比，它只多出两段共 36 行：shell 里导出 `DP_TRITON_INFER="${DP_TRITON_INFER:-0}"` 与 `DPA_INFER_REPO_ROOT`，以及一段往 stderr 打印 `PREDICT_TELEMETRY` 的 Python。遥测段会尝试 `from tools.dpa.infer_opt import collect_predict_telemetry`（并检查 `<repo>/tools/dpa/infer_opt` 目录）——本仓刻意不含 `tools/` 目录，所以这个 import 会抛 `ImportError`，被 `try/except Exception` 捕获后**自动改用内置 fallback 字典**（含设备/backend 与环境变量值）。stdout 的 JSON 协议完全没动，默认 `DP_TRITON_INFER=0` 保持官方 eager 推理路径。
 
-### Step 4: training command and recipes
+### 第 4 步：训练命令与配方
 
-在仓库/bundle 根目录运行，参数为 `--task`、`--recipe`、`--data`、`--output`（`run_train.sh` 还支持可选 `--pretrained-model <MODEL_PT>` 或环境变量 `DPA_PRETRAINED_MODEL`；都未给时依次查找 `<DATA_DIR>/pretrained-dev.pt`、`<DATA_DIR>/models/pretrained-dev.pt`、`<dirname DATA_DIR>/pretrained-dev.pt` 与 `/dev/shm/dpa-data/models/pretrained-dev.pt`）。`<DATA_DIR>` 需在 `train/` 或 `validation/`（或 `data/train`、`data/validation`）下包含带 `type.raw` 的 DeepMD 体系目录。输出目录请放在 **git 树之外**（例如 `/tmp/...`），避免训练产物触发本仓公共安全路径检查：
+在仓库/bundle 根目录运行，必填参数是 `--task`、`--recipe`、`--data`、`--output`（`run_train.sh` 还支持可选的 `--pretrained-model <MODEL_PT>` 或环境变量 `DPA_PRETRAINED_MODEL`；都不给时依次找 `<DATA_DIR>/pretrained-dev.pt`、`<DATA_DIR>/models/pretrained-dev.pt`、`<dirname DATA_DIR>/pretrained-dev.pt` 和 `/dev/shm/dpa-data/models/pretrained-dev.pt`）。`<DATA_DIR>` 下的 `train/` 或 `validation/`（或 `data/train`、`data/validation`）里要有带 `type.raw` 的 DeepMD 体系目录。输出目录请放在 **git 树之外**（例如 `/tmp/...`），免得训练产物触发本仓的公共安全路径检查：
 
 ```bash
 TASK=A01   # one of A01, A08, G06
@@ -169,11 +168,11 @@ OUT_DIR=/tmp/dpa-v9af-out/$TASK
 bash train/run_train.sh --task "$TASK" --recipe "train/recipes/${TASK}.json" --data "$DATA_DIR" --output "$OUT_DIR"
 ```
 
-`$OUT_DIR` 下的产物包括：`input.json`（运行时物化的 DeepMD 配置，含从 checkpoint 提取的 118 元素 `model_params` 与绑定后的数据集路径）、`train.log`、`model.ckpt.pt`（由派生脚本中的 v9j 加固段归一化为常规非符号链接文件并核对 SHA-256）以及 `frozen.pt2`（freeze 错误绝不用 `|| true` 吞掉）。
+`$OUT_DIR` 里会出现的产物：`input.json`（运行时物化的 DeepMD 配置，含从 checkpoint 提取的 118 元素 `model_params` 和绑定好的数据集路径）、`train.log`、`model.ckpt.pt`（派生脚本里的 v9j 加固段会把它归一化成常规非符号链接文件并核对 SHA-256），以及 `frozen.pt2`（freeze 报错绝不用 `|| true` 吞掉）。
 
-### Environment switches and fail-closed behavior
+### 环境变量开关与 fail-closed 行为
 
-下表只列本仓随附 v9af 代码实际读取的环境开关。shell 包装器退出码约定：`2` = 用法错误、基脚本缺失或 SHA 漂移、overlay/模块缺失、开关值非法；`3` = 精度红线或未验证组合拒绝；其余退出码由基脚本经 `exec` 原样传出。
+下表只列本仓随附的 v9af 代码真正会读的环境变量。shell 包装器的退出码约定：`2` 表示用法错误、基脚本缺失或 SHA 漂移、overlay/模块缺失、开关值非法；`3` 表示精度红线或未验证组合被拒；其余退出码由基脚本经 `exec` 原样传出。
 
 | 变量 | v9af 默认值（经由 `train/run_train.sh`） | 合法取值与 fail-closed 行为 |
 |---|---|---|
@@ -194,16 +193,16 @@ bash train/run_train.sh --task "$TASK" --recipe "train/recipes/${TASK}.json" --d
 | 精度/组合红线 | 全部未设置或为 `0` | **在 `run_train.sh` 委派前（第 35–45 行）与 `run_train_opt.sh`（第 64–74 行）前置预检的只有 5 个变量**：`TORCH_ALLOW_TF32_MUBLAS_OVERRIDE`、`TF32_OVERRIDE_ENABLE`、`NVIDIA_TF32_OVERRIDE`、`TORCH_USE_MUSA_DOUBLE_CAST`、`DP_ACT_INFER`（`run_train.sh` 预检**不含**下面两个组合变量）。任一变量非空且 `!=0` 均以**退出码 `3`** 拒绝（`DP_ACT_INFER=1` 有 torch_musa #150 旧 RNG 风险）。**`DPA_TRAIN_SYNC_ELIM` 与 `DPA_TRAIN_FIXED_BUILD` 只在 `run_train_opt.sh`（第 81–87 行，位于 `DPA_TRAIN_F6` 分支之前）检查**：值非空且 `!=0` 时**即使 `DPA_TRAIN_F6=0` 也以退出码 `3` 拒绝**（因此 `DPA_TRAIN_F6=0` 走 pristine base 的前提是这两个变量未设或为 `0`、精度红线干净且基脚本 SHA 匹配）。旧 `train_opt`/`train_opt_exp` 模块未随仓分发 |
 | `DPA_LOSS_COUNT`（内部诊断） | 未设置（关闭） | **请保持未设置**：可选诊断模块 `loss_launch_count` 从不属于 v9af 候选载荷，本仓也不分发 |
 
-## CPU-only verification and tests
+## 纯 CPU 验证与测试
 
-CPU 离线检查按依赖关系严格分为**两层**（两者都请加 `-B` / `PYTHONDONTWRITEBYTECODE=1` 以免产生 `.pyc`）：
+CPU 离线检查按依赖分成**两层**（两层都请加 `-B` / `PYTHONDONTWRITEBYTECODE=1`，避免写出 `.pyc`）：
 
-- **Tier A — 报告数字审计及其测试（需要 `matplotlib>=3.7`）**：`scripts/audit_numbers.py` 会 import `figures/scripts/fig1`–`fig3` 脚本（约第 364–366 行），而这些脚本顶层 `import matplotlib`。因此在完整 `git clone`（或报告源码包）里运行 `scripts/audit_numbers.py`、`tests/test_audit_numbers.py`、全量 `python3 -B -m unittest discover -s tests -t .`（`make test`）或 `make audit` **都需要先安装 `matplotlib>=3.7`**（执行 `python3 -m pip install -r requirements.txt`）。在没有 `matplotlib` 的环境里直接跑 `audit_numbers.py` 会报 `ModuleNotFoundError: No module named 'matplotlib'`（退出码 `2`）——`matplotlib` 并非只在重新生成图时才需要。
-- **Tier B — 纯标准库代码/shell/安全测试子集（不需要 `matplotlib`、`torch`、`numpy` 或任何第三方包）**：下面第二条命令显式列出的 11 个测试模块（即除 `tests.test_audit_numbers` 外的全部测试模块）只使用 Python 标准库和 `tests/stubs/` 下的自写 stub。已在干净 `python3 -m venv --without-pip`（不继承系统 site-packages）环境中实测退出码 `0`。
+- **Tier A — 报告数字审计及其测试（需要 `matplotlib>=3.7`）**：`scripts/audit_numbers.py` 会 import `figures/scripts/fig1`–`fig3`（约第 364–366 行），而这些脚本顶层就 `import matplotlib`。所以在完整 `git clone`（或报告源码包）里跑 `scripts/audit_numbers.py`、`tests/test_audit_numbers.py`、全量 `python3 -B -m unittest discover -s tests -t .`（`make test`）或 `make audit`，都**必须先装 `matplotlib>=3.7`**（`python3 -m pip install -r requirements.txt`）。没有 `matplotlib` 时直接跑 `audit_numbers.py` 会报 `ModuleNotFoundError: No module named 'matplotlib'`（退出码 `2`）——它不只是重画图才需要。
+- **Tier B — 纯标准库的代码/shell/安全测试子集（不需要 `matplotlib`、`torch`、`numpy` 或任何第三方包）**：下面第二条命令显式列出的 11 个测试模块（也就是除 `tests.test_audit_numbers` 之外的全部测试模块）只用 Python 标准库和 `tests/stubs/` 下自写的 stub。已在干净的 `python3 -m venv --without-pip`（不继承系统 site-packages）环境里实测退出码 `0`。
 
-### Offline verification commands
+### 离线验证命令
 
-在完整 `git clone`（或报告源码包）上运行完整验证层（先安装 `requirements.txt`）：
+在完整 `git clone`（或报告源码包）上跑完整验证层（先装好 `requirements.txt`）：
 
 ```bash
 python3 -m pip install -r requirements.txt
@@ -214,21 +213,21 @@ python3 -B -m unittest discover -s tests -t .
 python3 -B scripts/check_image_redlines.py image/Dockerfile
 ```
 
-只运行纯标准库代码/shell/安全测试子集（无 `matplotlib` 也可跑；若在代码 zip 根目录内，用 `python3 -B -m unittest discover -s tests -t .` 即可）：
+只想跑纯标准库的代码/shell/安全测试子集（没有 `matplotlib` 也能跑；在代码 zip 根目录里用 `python3 -B -m unittest discover -s tests -t .` 即可）：
 
 ```bash
 python3 -B -m unittest tests.test_v9j_x7_splitk tests.test_v9l_x1_at tests.test_wrapper_and_switches tests.test_h1b_inject_and_capacity tests.test_h1b_fast_guard tests.test_h1b_frameid_a08 tests.test_compiler_and_loss_fusion tests.test_public_safety_extended tests.test_image_redlines tests.test_build_code_package tests.test_provenance_and_metadata
 ```
 
-预期结果与不同目录树的区别（测试数均由真实运行测得）：
+预期结果，以及不同目录树之间的差别（测试数都是真实跑出来的）：
 
-- `scripts/audit_numbers.py`（**需要 `matplotlib>=3.7`**，并需要 `data/`、`report/`）：在完整 git 检出（装好 `requirements.txt`）或报告源码包内退出码 `0`，输出 `total checks: 967`。**不能**在单独的代码 Software zip 内运行，因为代码 zip 不含 `data/`。
-- `scripts/check_public_safety.py`（纯标准库）：在完整检出和解包后的代码 zip 内均退出码 `0`，输出 `PUBLIC SAFETY PASS: 0 issues ...`。它执行内部路径/token/明文 secret/CJK 规则（仅 `README.zh.md` 允许 CJK）、官方 `run_train_base.sh`（`0ac0cef...`）与 `md.sh`（`caa84ac...`）SHA-256 黑名单、禁用目录/二进制后缀与 `.npz` 路径/大小规则（钉死精确 SHA 的上游豁免见 `provenance/PROVENANCE.md` 第 4 节）。
-- 全量 `unittest discover`（`python3 -B -m unittest discover -s tests -t .` 或 `make test`；完整检出上**需要 `matplotlib>=3.7`**）：在装好 `requirements.txt` 的完整 `git clone` 上运行 **118 个测试**（10 个报告审计测试 + 108 个代码测试），**0 failure、0 error、0 skip**。在解包后的代码 Software zip 根目录（`DPA4C_S5000_v9af_Code/`，请用 `unzip` 或按 `external_attr` chmod 解包以保留 `.sh` 可执行位）里，同一命令和 `make test` 都是**纯标准库**（因为不含 `test_audit_numbers.py`），直接运行得到 **108 个测试**且 **0 failure、0 error、0 skip**。
-- 上面的纯标准库子集命令（不含 `test_audit_numbers`）：在 Python 3.10+ 上即使没有 `matplotlib` 也运行 **108 个测试**，**0 failure、0 error、0 skip**（在解包后的代码 zip 根目录按显式模块名运行同样成立）。
-- `make audit` 与 `make safety` / `make check-image`：`Makefile` 中 `make audit` 用 `$(wildcard image/Dockerfile)` 判断是否加入 `check-image` 依赖——**仅当 `image/Dockerfile` 存在时**才先跑镜像检查，再跑 `safety` 与 `audit_numbers.py`。因此装好 `matplotlib>=3.7` 后，`make audit` 在**完整仓**和**解包后的报告源码 zip**（有 `data/`/`report/`、无 `image/`）中都能退出码 `0`。单独 `make test`（在代码 zip 内）、`make safety` 和 `make check-image`（代码 zip 自带 `image/Dockerfile`）在代码 zip 内也能独立运行并通过。
+- `scripts/audit_numbers.py`（**需要 `matplotlib>=3.7`**，且要有 `data/`、`report/`）：在装好 `requirements.txt` 的完整 git 检出或报告源码包里退出码 `0`，输出 `total checks: 967`。它**不能**在单独的代码 Software zip 里跑，因为代码 zip 不含 `data/`。
+- `scripts/check_public_safety.py`（纯标准库）：在完整检出和解包后的代码 zip 里退出码都是 `0`，输出 `PUBLIC SAFETY PASS: 0 issues ...`。它检查内部路径、token、明文 secret 与 CJK 规则（只有 `README.zh.md` 允许出现 CJK）、官方 `run_train_base.sh`（`0ac0cef...`）与 `md.sh`（`caa84ac...`）的 SHA-256 黑名单、禁用目录与二进制后缀，以及 `.npz` 的路径/大小规则（钉死精确 SHA 的上游豁免见 `provenance/PROVENANCE.md` 第 4 节）。
+- 全量 `unittest discover`（`python3 -B -m unittest discover -s tests -t .` 或 `make test`；完整检出上**需要 `matplotlib>=3.7`**）：在装好 `requirements.txt` 的完整 `git clone` 上跑 **128 个测试**（10 个报告审计测试 + 118 个代码测试），**0 failure、0 error、0 skip**。在解包后的代码 Software zip 根目录（`DPA4C_S5000_v9af_Code/`，请用 `unzip` 或按 `external_attr` chmod 解包以保留 `.sh` 可执行位）里，同一条命令和 `make test` 都是**纯标准库**（zip 里没有 `test_audit_numbers.py`），直接跑出 **118 个测试**，同样 **0 failure、0 error、0 skip**。
+- 上面那条纯标准库子集命令（不含 `test_audit_numbers`）：在 Python 3.10+ 上即使没装 `matplotlib` 也跑 **118 个测试**，**0 failure、0 error、0 skip**（在解包后的代码 zip 根目录按显式模块名跑同样成立）。
+- `make audit` 与 `make safety` / `make check-image`：`Makefile` 里 `make audit` 用 `$(wildcard image/Dockerfile)` 决定要不要先跑镜像检查——**只有 `image/Dockerfile` 存在时**才先做镜像检查，再跑 `safety` 与 `audit_numbers.py`。所以装好 `matplotlib>=3.7` 之后，`make audit` 在**完整仓**和**解包后的报告源码 zip**（有 `data/`、`report/`，没有 `image/`）里都能退出码 `0`。单独的 `make test`（在代码 zip 内）、`make safety` 和 `make check-image`（代码 zip 自带 `image/Dockerfile`）在代码 zip 里也能独立跑通。
 
-### Test coverage and intentionally excluded tests
+### 测试覆盖范围与有意不收录的测试
 
 | 测试文件 | 验证的真实行为（除 `test_audit_numbers` 外的 11 个模块均为纯标准库） |
 |---|---|
@@ -241,19 +240,19 @@ python3 -B -m unittest tests.test_v9j_x7_splitk tests.test_v9l_x1_at tests.test_
 | `tests/test_h1b_frameid_a08.py` | `h1b_frameid_a08.py` `FrameIdSampler` 构造校验拒绝（混合体系、非空 modifier、`pair_margin`、batch size 非 1、多 set、缺 hook、空体系）、install/uninstall 与非激活态透传、`next_frame` 正常路径与帧命名，以及重复捕获/缺标记/`pick_idx` 不匹配/非法 `idx`/`set_count`/set 名/总体越界的 fail-closed 分支 |
 | `tests/test_compiler_and_loss_fusion.py` | `inductor_tiling.py` 关闭/开启配置应用与三个 Inductor 入口重施加；`loss_fusion.py` `_block` 2 的幂夹取、`_view` 语义，以及 `_prepare` 正常路径和全部 fail-closed 回退原因字符串（`mae`、`loss_func`、`huber`、`relative_f`、`flags`、`terms`、`extra_terms`、`ragged`、`frame_mask`、`no_mask`、`labels`、`mask`、`dtype`、`shape`）；全部 615 个文件的 `autotune_seed` `manifest.json` 大小/SHA-256 核验与 `install()` 门控（写盘全部 mock） |
 | `tests/test_public_safety_extended.py`、`tests/test_image_redlines.py`、`tests/test_build_code_package.py` | 新增公共安全红线的正反例与精确 SHA 豁免约束；`image/Dockerfile` 红线正例和 15 个以上反例 Dockerfile；代码 zip 字节级确定性、`SHA256SUMS`（不列自身，用外部 `sha256sum -c SHA256SUMS` 核验）、内容与权限/禁用项检查，按 `external_attr` chmod 纯标准库解包后在代码 zip 内真实运行全量 `unittest discover`（嵌套内层仅让自指包装用例跳过一次；用户直接运行 0 skip） |
-| `tests/test_provenance_and_metadata.py` | 溯源 SHA-256 表与磁盘上全部 686 个文件逐一核对，并核对历史 manifest 哈希；`LICENSE` Group A/Group B 对每个仓库文件（含 `LICENSE` 与 `README.zh.md`）构成互不重叠的精确二分；中英文 README 的表格/标题/bash 块/徽章一致性与链接检查；报告/软件元数据字段与互链；`NOTICE.md` 内容检查 |
+| `tests/test_provenance_and_metadata.py` | 溯源 SHA-256 表与磁盘上全部 686 个文件逐一核对，并核对历史 manifest 哈希；`LICENSE` Group A/Group B 对每个仓库文件（含 `LICENSE` 与 `README.zh.md`）构成互不重叠的精确二分；中英文 README 的署名红线、中文标题规范与两版共同的事实/入口标识检查（不再要求两种语言结构镜像）；报告/软件元数据字段与互链；`NOTICE.md` 内容检查 |
 
-以下开发期测试**有意不收入**公开仓，原因如下：
+下面这些开发期测试**有意不收进**公开仓，原因分别是：
 
-- **依赖 vendored 官方源码（`tests/vendor/official/`）的等价性测试**：原版 `test_h1b_fast_guard.py` 中的 11 个变异等价 runner 从 `tests/vendor/official` 导入官方 `capture_lease.py`、`execution_contract.py`、`frozen_maps.py` 与 `map_plan.py`，逐项比较异常类型、异常消息和关闭状态。公开仓禁止二次分发官方交付模块，因此本仓**绝不包含 `tests/vendor/`**。这类对照等价测试应当在装有 `/opt/dpa4-delivery/f6/overlay.tar.gz` 的官方比赛容器内（解包到 `/dev/shm/f6` 后）运行——我们不声称它们能离线在本仓运行。本仓公开的 `tests/test_h1b_fast_guard.py` 改为用**自写最小假对象**测试 `fast_guard` 的真实分支。
-- **需要 `deepmd` + torch + 官方 `InputPool`/`checked_frame` 的原生组合逐位等价测试**：原版 `test_h1b_nframe_compose.py` 中的 `TestB4Regression`、`TestSyntheticStress`、`TestComposeFastParity`、`TestPrecomposeNf1`、`TestRealFrames` 与多 lane 池测试依赖 DeepMD 真实的 `build_neighbor_graph`（`deepmd.dpmodel.utils.neighbor_graph`）、torch 张量核、真实 `InputPool`/`checked_frame` overlay 类以及冻结参考模块字节。这些数值等价性不能用假数学库冒充 stub 来“证明”——伪造数值等价断言就是假测试。请在官方 S5000 镜像环境中运行它们；公开仓通过 `capacity_patch`/`h1b_a01_ops` 的源码/接线断言与 shell 门测试覆盖不依赖真实数值核的部分。
-- **硬依赖第三方包或已废弃 `train_opt` 路线的测试**：`test_fused_conventions.py`（硬 import `torch` 并在设备上测试 Triton 核布局约定）、`test_fixed_build*.py`/`test_static_build.py`/`test_recipe.py`（测试已废弃的 `train_opt` fixed-build/static-build 路径，而 v9af `run_train_opt.sh` 明确拒绝这些路径与 F6 组合），以及 `test_presubmit_gate.py`（内部提交门禁脚本，本就不公开分发）均不收入。公开测试绝不靠运行时 `skip` 来回避缺 `torch`/`numpy` 的环境：它们根本不 import 这些包。
+- **依赖 vendored 官方源码（`tests/vendor/official/`）的等价性测试**：原版 `test_h1b_fast_guard.py` 里的 11 个变异等价 runner 会从 `tests/vendor/official` 导入官方 `capture_lease.py`、`execution_contract.py`、`frozen_maps.py` 与 `map_plan.py`，逐项比对异常类型、异常消息和关闭状态。公开仓禁止二次分发官方交付模块，所以本仓**绝不包含 `tests/vendor/`**。这类对照等价测试应该在装有 `/opt/dpa4-delivery/f6/overlay.tar.gz` 的官方比赛容器里（解包到 `/dev/shm/f6` 后）跑——我们不声称它们能在本仓离线运行。本仓公开的 `tests/test_h1b_fast_guard.py` 改用**自写的最小假对象**去测 `fast_guard` 的真实分支。
+- **需要 `deepmd` + torch + 官方 `InputPool`/`checked_frame` 的原生组合逐位等价测试**：原版 `test_h1b_nframe_compose.py` 里的 `TestB4Regression`、`TestSyntheticStress`、`TestComposeFastParity`、`TestPrecomposeNf1`、`TestRealFrames` 和多 lane 池测试，依赖 DeepMD 真实的 `build_neighbor_graph`（`deepmd.dpmodel.utils.neighbor_graph`）、torch 张量核、真实的 `InputPool`/`checked_frame` overlay 类，以及冻结的参考模块字节。这种数值等价性没法用假数学库冒充 stub 来证明——伪造数值等价断言就是假测试。请在官方 S5000 镜像环境里跑它们；公开仓用 `capacity_patch`/`h1b_a01_ops` 的源码与接线断言，加上 shell 门测试，覆盖其中不依赖真实数值核的部分。
+- **硬依赖第三方包或已废弃 `train_opt` 路线的测试**：`test_fused_conventions.py`（硬 import `torch`，在设备上测 Triton 核布局约定）、`test_fixed_build*.py`/`test_static_build.py`/`test_recipe.py`（测的是已废弃的 `train_opt` fixed-build/static-build 路径，而 v9af `run_train_opt.sh` 明确拒绝这些路径与 F6 组合），以及 `test_presubmit-gate`/`test_presubmit_gate.py`（内部提交门禁脚本，本就不公开分发）都不收。公开测试绝不靠运行时 `skip` 来回避缺 `torch`/`numpy` 的环境：它们根本不 import 这些包。
 
-此外，`predict.sh` 的参数解析与 `train/` 字节哈希也由包装器与溯源测试覆盖；`predict.sh` 内嵌的推理主循环会 import `torch`、`deepmd.infer.DeepPot`、`ase` 与 `numpy`，只能在官方推理环境中执行。
+另外，`predict.sh` 的参数解析和 `train/` 的字节哈希也由包装器与溯源测试覆盖；`predict.sh` 内嵌的推理主循环会 import `torch`、`deepmd.infer.DeepPot`、`ase` 和 `numpy`，只能在官方推理环境里执行。
 
-## Building release packages
+## 构建发布包
 
-两个独立的确定性打包脚本分别服务两个 Zenodo 记录：
+两个独立的确定性打包脚本，分别服务两个 Zenodo 记录：
 
 ```bash
 # 1. Code Software ZIP (code, self-contained tests, metadata, scripts, docs, provenance; no data/ or report/ LaTeX):
@@ -267,17 +266,17 @@ unzip -q -o /tmp/dpa-code-release/DPA4C_S5000_v9af_Code.zip -d /tmp/dpa-code-rel
 python3 -B scripts/build_zenodo_package.py --out dist/report-zenodo
 ```
 
-- `scripts/build_code_package.py` 构建确定性 ZIP（固定 mtime `2026-12-28`、成员排序、显式 Unix 权限位、`ZIP_DEFLATED` level 9）：相同输入连续构建两次 SHA-256 完全相同。所有成员位于 `DPA4C_S5000_v9af_Code/` 下。包含 `train/`（不含 `run_train_base.sh`）、`infer/`（`predict.sh`）、`image/`、`tests/`（仅 `.py`，不含 `tests/test_audit_numbers.py`，无 `.pyc`）、`scripts/*.py`、`provenance/`、`metadata/`（Zenodo 元数据 JSON 与 `metadata/README.md`）、`README.md`、`README.zh.md`、`LICENSE*`、`NOTICE.md` 与 `Makefile`，并在 ZIP 内置 `SHA256SUMS` 清单（写盘后脚本自动复核）。`SHA256SUMS` 位于 `DPA4C_S5000_v9af_Code/` 下，用相对该目录的路径列出其余全部成员（从不列自身），因此在目录内直接运行 `sha256sum -c SHA256SUMS` 即可。只要任一候选文件未过 `check_public_safety` 规则，构建即中止；同时它仍要求源仓库中存在 `tests/test_audit_numbers.py` 作为打包输入前置检查。它排除 `.git*`、`data/`、`report/` LaTeX 源、`report.pdf`、`number_audit.md`、`application/` 与 `tools/`。在单独解包的代码 zip 根目录内，`make test`（或 `python3 -B -m unittest discover -s tests -t .`）、`make safety` 和 `make check-image` 都能正常运行并通过；`make audit`（以及 `scripts/audit_numbers.py`）依赖报告 `data/`，需在完整 git 检出或报告源码包内运行。
-- `scripts/build_zenodo_package.py` 保留原有职责，服务**报告记录**：在输出目录写出 `Zhang_DPA4C_S5000_PyTorch_Report.pdf`（根 `report.pdf` 副本）与 `DPA4C_S5000_PyTorch_Source.zip`（统一顶层目录 `DPA4C_S5000_PyTorch_Source/`，内含报告 LaTeX/bib、TikZ 图、图与绘图脚本、`data/` CSV 与溯源、`metadata/`、报告脚本、`tests/__init__.py` + `tests/test_audit_numbers.py`（使报告源码包内的测试不依赖 `train/` 也能自洽运行）、`number_audit.md`、`Makefile`、`requirements.txt`、`README*` 与许可证文件）。
-- `Makefile` 目标：`make test`（完整仓：需要 `matplotlib>=3.7` 的全量单测；代码 zip 内：纯标准库自带单测）、`make safety`（公共安全）、`make check-image`（Dockerfile 红线）、`make audit`（safety + 有 `image/Dockerfile` 时的镜像检查 + 967 项数字检查；需要 `matplotlib>=3.7` 与 `data/`）、`make package-code`（生成 `dist/DPA4C_S5000_v9af_Code.zip`）、`make package-report`（生成 `dist/report-zenodo/`）。完整报告目标 `make figures`、`make report`（需要带 `latexmk`、`biber`、`lmodern`、`biblatex`、`siunitx`、`tikz`、`booktabs`、`tabularx` 的 TeX Live）与 `make clean` 同样保留。
+- `scripts/build_code_package.py` 构建确定性 ZIP（固定 mtime `2026-12-28`、成员排序、显式 Unix 权限位、`ZIP_DEFLATED` level 9）：相同输入连续构建两次，SHA-256 完全一致。所有成员都在 `DPA4C_S5000_v9af_Code/` 下。内容包括 `train/`（不含 `run_train_base.sh`）、`infer/`（`predict.sh`）、`image/`、`tests/`（只收 `.py`，不含 `tests/test_audit_numbers.py`，无 `.pyc`）、`scripts/*.py`、`provenance/`、`metadata/`（Zenodo 元数据 JSON 与 `metadata/README.md`）、`README.md`、`README.zh.md`、`LICENSE*`、`NOTICE.md` 和 `Makefile`，并在 ZIP 内置一份 `SHA256SUMS` 清单（写盘后脚本自动复核）。`SHA256SUMS` 位于 `DPA4C_S5000_v9af_Code/` 下，用相对该目录的路径列出其余全部成员（从不列自己），所以在目录里直接跑 `sha256sum -c SHA256SUMS` 就行。只要有任一候选文件没过 `check_public_safety` 规则，构建就中止；同时它仍要求源仓库里存在 `tests/test_audit_numbers.py` 作为打包前置检查。它排除 `.git*`、`data/`、`report/` LaTeX 源、`report.pdf`、`number_audit.md`、`application/` 与 `tools/`。在单独解包的代码 zip 根目录里，`make test`（或 `python3 -B -m unittest discover -s tests -t .`）、`make safety` 和 `make check-image` 都能跑通；`make audit`（以及 `scripts/audit_numbers.py`）依赖报告 `data/`，要在完整 git 检出或报告源码包里跑。
+- `scripts/build_zenodo_package.py` 职责不变，服务**报告记录**：在输出目录写出 `Zhang_DPA4C_S5000_PyTorch_Report.pdf`（根 `report.pdf` 的副本）和 `DPA4C_S5000_PyTorch_Source.zip`（统一顶层目录 `DPA4C_S5000_PyTorch_Source/`，内含报告 LaTeX/bib、TikZ 图、图与绘图脚本、`data/` CSV 与溯源、`metadata/`、报告脚本、`tests/__init__.py` + `tests/test_audit_numbers.py`（让报告源码包里的测试不依赖 `train/` 也能自洽运行）、`number_audit.md`、`Makefile`、`requirements.txt`、`README*` 与许可证文件）。
+- `Makefile` 目标：`make test`（完整仓：需要 `matplotlib>=3.7` 的全量单测；代码 zip：纯标准库的自带单测）、`make safety`（公共安全）、`make check-image`（Dockerfile 红线）、`make audit`（safety + 有 `image/Dockerfile` 时的镜像检查 + 967 项数字检查；需要 `matplotlib>=3.7` 和 `data/`）、`make package-code`（生成 `dist/DPA4C_S5000_v9af_Code.zip`）、`make package-report`（生成 `dist/report-zenodo/`）。完整报告目标 `make figures`、`make report`（需要带 `latexmk`、`biber`、`lmodern`、`biblatex`、`siunitx`、`tikz`、`booktabs`、`tabularx` 的 TeX Live）和 `make clean` 也都保留。
 
-## Links, DOIs, and citation
+## 链接、DOI 与引用
 
 | 资源 | 标识符 / URL |
 |---|---|
 | 公开 GitHub 仓库 | `https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization` |
 | 代码 Software 概念 DOI（Zenodo Software 记录，涵盖所有版本） | `10.5281/zenodo.25712439`（`https://doi.org/10.5281/zenodo.25712439`） |
-| 代码 Software 版本 DOI（预留的草稿版本 DOI，发布后即生效） | `10.5281/zenodo.25712440`（`https://doi.org/10.5281/zenodo.25712440`） |
+| 代码 Software 当前版本 DOI（已发布的 v9af 版本） | `10.5281/zenodo.25715517`（`https://doi.org/10.5281/zenodo.25715517`） |
 | 报告版本 DOI（钉死报告发布版 `25711200`） | `10.5281/zenodo.25711200`（`https://doi.org/10.5281/zenodo.25711200`） |
 | 报告概念 DOI（Zenodo 报告记录，涵盖所有版本） | `10.5281/zenodo.25711199`（`https://doi.org/10.5281/zenodo.25711199`） |
 | 本仓编译好的报告 PDF | [`report.pdf`](report.pdf) |
@@ -285,37 +284,37 @@ python3 -B scripts/build_zenodo_package.py --out dist/report-zenodo
 | 外部上游对照仓库（仅引用，未 vendored） | `https://github.com/lhhhappy/dpa4c-mtt-s5000`，commit `541300ba2c5e0a70440645a3cd112e92dfea7ee0`（MIT） |
 | 溯源与逐文件 SHA-256 台账 | [`provenance/PROVENANCE.md`](provenance/PROVENANCE.md) |
 
-推荐引用格式：
+引用格式建议：
 
-- 代码（软件）：Zhang, Yixiang. *DPA4C on MTT S5000 PyTorch Optimization: v9af Implementation Code (Attempt 173827)*（版本 `v9af`，2026-12-28）。Zenodo。概念 DOI `10.5281/zenodo.25712439`；版本 DOI `10.5281/zenodo.25712440`（发布后生效）。GitHub：`https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization`。
-- 技术报告：Zhang, Yixiang. *Optimizing DPA4C on MTT S5000 within PyTorch/torch_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling*（2026）。Zenodo 报告版本 DOI `10.5281/zenodo.25711200`（概念 DOI `10.5281/zenodo.25711199`）。
+- 代码（软件）：*DPA4C on MTT S5000 PyTorch Optimization: v9af Implementation Code (Attempt 173827)*（版本 `v9af`，2026-12-28）。Zenodo。概念 DOI `10.5281/zenodo.25712439`；当前版本 DOI `10.5281/zenodo.25715517`。GitHub：`https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization`。
+- 技术报告：*Optimizing DPA4C on MTT S5000 within PyTorch/torch_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling*（2026）。Zenodo 报告版本 DOI `10.5281/zenodo.25711200`（概念 DOI `10.5281/zenodo.25711199`）。
 
-## Code, report, and data availability
+## 代码、报告与数据可得性
 
-三个分发渠道承载同一工作的互补部分，并通过 DOI 与 URL 互相链接：
+三个分发渠道各承载同一项工作的一个侧面，并通过 DOI 与 URL 互相链接：
 
 | 渠道 | 内容 |
 |---|---|
 | GitHub 仓库（`MorningStar0709/dpa4c-s5000-pytorch-optimization`） | 完整源码树：v9af 实现代码（`train/`、`infer/predict.sh`、`image/`）、测试与脚本、溯源与许可声明，以及 `report.pdf`、`report/` LaTeX、`figures/`、`diagrams/`、`data/`（28 个 CSV + `provenance.md`）和 `number_audit.md` |
-| Zenodo 代码 Software 记录（概念 DOI `10.5281/zenodo.25712439`；发布后版本 DOI `10.5281/zenodo.25712440`） | 两个独立上传文件：由 `scripts/build_code_package.py` 构建的代码 Software ZIP（代码 + 可自测的代码测试 + `metadata/` + 脚本 + 文档 + 溯源 + `SHA256SUMS`；不含 `data/`、`report/` LaTeX 或 `test_audit_numbers.py`，解包后全量测试发现开箱全绿）**以及**作为第二个独立文件的编译报告 PDF |
+| Zenodo 代码 Software 记录（概念 DOI `10.5281/zenodo.25712439`；当前版本 DOI `10.5281/zenodo.25715517`） | 两个独立上传文件：由 `scripts/build_code_package.py` 构建的代码 Software ZIP（代码 + 可自测的代码测试 + `metadata/` + 脚本 + 文档 + 溯源 + `SHA256SUMS`；不含 `data/`、`report/` LaTeX 或 `test_audit_numbers.py`，所以解包后全量测试发现开箱全绿）**以及**作为第二个独立文件的编译报告 PDF |
 | Zenodo 报告记录（版本 DOI `10.5281/zenodo.25711200`；概念 DOI `10.5281/zenodo.25711199`） | 两个上传文件：`Zhang_DPA4C_S5000_PyTorch_Report.pdf` 与由 `scripts/build_zenodo_package.py` 构建的报告源码包 `DPA4C_S5000_PyTorch_Source.zip`（LaTeX/TikZ、图与绘图脚本、28 个整理后的 CSV、`number_audit.md`、报告脚本与报告测试、许可证） |
 
 沿用原配套发布仓的报告归档说明：
 
-- `report.pdf` 与 `figures/*.pdf` 有意提交进 git，让读者和 `scripts/audit_numbers.py` 无需先跑 LaTeX 就能检查确切的编译产物。绘图脚本不依赖 LaTeX `width=` 缩放：每个 PDF 的 MediaBox 本身已是 `6.3` 英寸宽，数字审计脚本会直接核验 MediaBox 尺寸。
-- 两个层级的可复现性严格分开。**离线重绘图与数字对账**可在任何无 GPU、无网络的 CPU 机器上运行：`figures/scripts/make_all_figures.py`（需要 `requirements.txt` 中的 `matplotlib>=3.7`，可用 `python3 -m pip install -r requirements.txt` 安装）只读 `data/`，重画全部三张图，不内嵌任何实验测量数组；`scripts/audit_numbers.py` 执行上述 967 项检查（因加载绘图脚本，也需要 `matplotlib>=3.7`）。**GPU 测量重跑**则需要官方 MTT S5000 环境并遵循官方协议（训练窗口 `(6000, 12000]`、成对 AB/BA 轮次、预注册的四层推理门与官方标定常数）；本仓的 CPU 脚本无法重测 GPU 数字。
-- `data/` 中的证据等级逐行标注在 `data/provenance.md`，从不混淆：**primary**（一手）数值来自保留的运行 JSON 或保留的一手实验/归档报告；**secondary compilation**（二手汇编，表中标 `Sec.`、图 2 中标 `*`）数值按项目调优手册归档记录引用，其原始单轮运行 worktree 目录后来已被清理。隐含步时（starter 常数除以官方比值）明确标为比值推导估计值，而非实测墙钟时间。
-- 仅引用、不在本仓二次分发的官方材料：官方 `run_train_base.sh`、官方 `asset/starter/md.sh`、官方基线镜像内 `/opt/dpa4-delivery/f6/overlay.tar.gz` 中的官方 F6 overlay 模块、官方比赛任务说明/计时配置/终榜报告 PDF 与 JPG 文件（在 `report/references.bib` 与 `data/source_hashes.csv` 中按标题与 SHA-256 引用），以及模型权重（`pretrained-dev.pt`）、`application/` 训练 checkpoint 与轨迹、第三方 `.mu` 核源码。
+- `report.pdf` 与 `figures/*.pdf` 是有意提交进 git 的，这样读者和 `scripts/audit_numbers.py` 不必先跑 LaTeX 就能检查确切的编译产物。绘图脚本不依赖 LaTeX 的 `width=` 缩放：每个 PDF 的 MediaBox 本身已经是 `6.3` 英寸宽，数字审计脚本会直接核验 MediaBox 尺寸。
+- 两个层级的可复现性严格分开。**离线重绘图与数字对账**在任何没有 GPU、没有网络的 CPU 机器上都能跑：`figures/scripts/make_all_figures.py`（需要 `requirements.txt` 里的 `matplotlib>=3.7`，用 `python3 -m pip install -r requirements.txt` 安装）只读 `data/`，重画全部三张图，不内嵌任何实验测量数组；`scripts/audit_numbers.py` 执行上面说的 967 项检查（因为要加载绘图脚本，同样需要 `matplotlib>=3.7`）。**GPU 测量重跑**则必须在官方 MTT S5000 环境里、遵循官方协议（训练窗口 `(6000, 12000]`、成对 AB/BA 轮次、预注册的四层推理门、官方标定常数）；本仓的 CPU 脚本无法重测 GPU 数字。
+- `data/` 里的证据等级逐行标在 `data/provenance.md`，从不混用：**primary**（一手）数值来自保留的运行 JSON，或保留的一手实验/归档报告；**secondary compilation**（二手汇编，表中标 `Sec.`、图 2 中标 `*`）数值按项目调优手册的归档记录引用，其原始单轮运行 worktree 目录后来已清理。隐含步时（starter 常数除以官方比值）明确标为比值推导估计值，不是实测墙钟时间。
+- 只引用、不在本仓二次分发的官方材料：官方 `run_train_base.sh`、官方 `asset/starter/md.sh`、官方基线镜像内 `/opt/dpa4-delivery/f6/overlay.tar.gz` 里的官方 F6 overlay 模块、官方比赛任务说明/计时配置/终榜报告 PDF 与 JPG（在 `report/references.bib` 与 `data/source_hashes.csv` 里按标题与 SHA-256 引用），以及模型权重（`pretrained-dev.pt`）、`application/` 训练 checkpoint 与轨迹、第三方 `.mu` 核源码。
 
-## Licensing
+## 许可证说明
 
-准绳规则（对本仓库与代码 Software ZIP 具有权威效力；见 `LICENSE` 与 `NOTICE.md`）：Python 脚本、shell 脚本、`Makefile`、ignore 文件、`requirements` 依赖清单、Dockerfile 构建脚本以及机器生成的训练配置/计划产物（配方、bucket plan、plan 观测、`.best_config` 调优缓存与 `f6-plans` `.npz` 数组）采用 **MIT License**；报告正文、LaTeX/TikZ 源码、图、整理后的报告数据以及文档/元数据文本采用 **CC BY 4.0**。每一个文件——包括 `LICENSE`、`LICENSE-MIT`、`LICENSE-CC-BY-4.0` 与 `README.zh.md`——都严格归入 `LICENSE` 中一个组，由 `tests/test_provenance_and_metadata.py` 自动核验。`train/run_train.sh` 与 `infer/predict.sh` 中源自官方 starter 模板的原始部分，以及 `train/f6/population_samples.py` 与 `train/f6/preload_graphs.py` 中源自官方 overlay 的原始部分，仍归比赛组织方/相应权利人权利约束（见 `NOTICE.md`）；其余 14 个 `train/f6/*.py` 模块与 `run_train_opt.sh` 为自研。
+准绳规则（对本仓库和代码 Software ZIP 都具权威效力；见 `LICENSE` 与 `NOTICE.md`）：Python 脚本、shell 脚本、`Makefile`、ignore 文件、requirements 依赖清单、Dockerfile 构建脚本，以及机器生成的训练配置/计划产物（配方、bucket plan、plan 观测、`.best_config` 调优缓存、`f6-plans` 的 `.npz` 数组），采用 **MIT License**；报告正文、LaTeX/TikZ 源码、图、整理后的报告数据，以及文档/元数据文本，采用 **CC BY 4.0**。每个文件——包括 `LICENSE`、`LICENSE-MIT`、`LICENSE-CC-BY-4.0` 和 `README.zh.md`——都严格归入 `LICENSE` 里的一个组，由 `tests/test_provenance_and_metadata.py` 自动核验。`train/run_train.sh` 与 `infer/predict.sh` 里源自官方 starter 模板的原始部分，以及 `train/f6/population_samples.py` 与 `train/f6/preload_graphs.py` 里源自官方 overlay 的原始部分，仍受比赛组织方/相应权利人的权利约束（见 `NOTICE.md`）；其余 14 个 `train/f6/*.py` 模块与 `run_train_opt.sh` 为自研。
 
 | 许可证 | 覆盖文件 | 全文 |
 |---|---|---|
 | **MIT License**（Group A） | Python 脚本（`scripts/`、`figures/scripts/`、`tests/` 含 `tests/stubs/`）、shell 脚本（`train/run_train.sh`、`train/opt/run_train_opt.sh`、`infer/predict.sh`）、`Makefile`、`.gitignore`、`.dockerignore`、`requirements.txt`、`image/Dockerfile`，以及 `train/recipes/` 与 `train/f6/` 下全部代码和机器生成的配置/计划文件（`.json`、`.npz`、`.best_config`、`manifest.json`） | [`LICENSE-MIT`](LICENSE-MIT) |
 | **CC BY 4.0**（Group B） | `README.md`、`README.zh.md`、`NOTICE.md`、`LICENSE`（双许可声明文件自身）、`image/README.md`、`provenance/` 记录、`metadata/`、`report/` LaTeX 与参考文献、`report.pdf`、`diagrams/`、6 个 `figures/*.pdf` 与 `figures/*.png` 图文件、`data/` CSV 与 `data/provenance.md`、`number_audit.md`，以及 `LICENSE-CC-BY-4.0` | [`LICENSE-CC-BY-4.0`](LICENSE-CC-BY-4.0) |
 
-## Acknowledgments
+## 致谢
 
-作者衷心感谢 Mia（基于月之暗面 Kimi 模型、在 OpenCode/OpenChamber 环境中运行的 AI 软件工程智能体）在底层工程调研、报告撰写与代码发布中的持续技术协作。Mia 的贡献包括性能瓶颈诊断、代码与测量审计、数据提取与数字对账、绘图流水线构建以及 LaTeX 起草。全部测量数据、论断与解释均由人类作者亲自复核与验证，作者对本文与代码的内容和结论承担全部责任。我们也感谢 DPA 比赛组织方提供的官方 starter 脚本、基线镜像与 F6 交付 overlay（运行时栈建立在它们之上），并感谢 `lhhhappy/dpa4c-mtt-s5000` 的上游作者在赛后公开分享其引擎。
+感谢 DPA 比赛组织方提供官方 starter 脚本、锁定基线镜像与 F6 交付 overlay——本运行时栈正是建立在它们之上；也感谢 `lhhhappy/dpa4c-mtt-s5000` 团队在赛后把引擎公开分享出来。本仓的工程调研、报告撰写与代码发布还得到了 Mia 的持续技术协作：Mia 是基于月之暗面 Kimi 模型、在 OpenCode/OpenChamber 环境中运行的 AI 软件工程智能体，承担了性能瓶颈诊断、代码与测量审计、数据提取与数字对账、绘图流水线搭建和 LaTeX 起草。
