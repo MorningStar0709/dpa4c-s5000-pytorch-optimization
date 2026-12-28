@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Build the two Zenodo upload artifacts from the repository tree.
+"""Build the two Zenodo report-record upload artifacts from the repository tree.
 
 Outputs inside --out <dir>:
   - Zhang_DPA4C_S5000_PyTorch_Report.pdf  (copy of root report.pdf)
-  - DPA4C_S5000_PyTorch_Source.zip       (self-contained source/data/scripts archive)
+  - DPA4C_S5000_PyTorch_Source.zip       (report LaTeX/figure/data/scripts source archive)
+
+This script serves the report record (10.5281/zenodo.25711200). The v9af
+implementation code Software ZIP is built separately by build_code_package.py.
 
 All entries live under one top-level directory `DPA4C_S5000_PyTorch_Source/`.
 Before writing the ZIP, every text entry is checked with check_public_safety and
@@ -19,6 +22,8 @@ import shutil
 import sys
 import zipfile
 from pathlib import Path
+
+sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parents[1]
 TOP_DIR = "DPA4C_S5000_PyTorch_Source"
@@ -110,6 +115,9 @@ def collect_files(root: Path) -> list[Path]:
             if any(name.endswith(suf) for suf in EXCLUDE_SUFFIXES):
                 continue
             if p.suffix.lower() not in suffixes:
+                continue
+            if drel == "tests" and rstr not in ("tests/__init__.py", "tests/test_audit_numbers.py"):
+                # Implementation tests require train/ payload shipped in the code ZIP.
                 continue
             chosen[rstr] = p
 

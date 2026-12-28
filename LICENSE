@@ -1,48 +1,65 @@
-Python scripts, the Makefile, and requirements files are under the MIT License; report text, LaTeX/TikZ sources, figures, curated data, and documentation are under CC BY 4.0.
+Canonical rule: Python scripts, shell scripts, the Makefile, ignore files, requirements files, Dockerfile build scripts, and machine-generated training configuration/plan payloads (recipes, bucket plans, plan observations, `.best_config` tuning caches, and `f6-plans` `.npz` arrays) are under the MIT License; report text, LaTeX/TikZ sources, figures, curated report data, and documentation/metadata prose (Markdown, provenance records, and Zenodo metadata JSON) are under CC BY 4.0.
 
-Dual licensing for this companion archive
+Dual licensing for this implementation code and report archive
 Copyright (c) 2026 Yixiang Zhang
 
 The canonical rule above applies with the exact, non-overlapping file boundaries below.
-Every content, code, build, data, and documentation file belongs to exactly one of the two
-groups (Group A or Group B). The three license/declaration files shipped in this archive
-(LICENSE, LICENSE-MIT, LICENSE-CC-BY-4.0) are also explicitly accounted for below so that
-every single file has one stated status (Group A, Group B, or the dual-license declaration file).
+Every content, code, shell, build, data, and documentation file in this repository belongs
+to exactly one of the two groups (Group A or Group B), including LICENSE, LICENSE-MIT, and
+LICENSE-CC-BY-4.0 themselves. LICENSE is explicitly placed in Group B so that the partition
+has strictly two non-overlapping sets. For clarity, `report/main.tex` and the report record's
+metadata describe the report source archive split; for this full repository and the code
+Software ZIP, this file's Group A / Group B assignment governs.
+
+Pattern notation below: each bullet starts with one backtick-quoted repository-relative path.
+An entry ending in `/` selects every file recursively under that directory; any other entry
+selects that exact file.
 
 Group A - MIT License (SPDX-License-Identifier: MIT)
-Full license text in LICENSE-MIT (included verbatim in the source ZIP).
+Full license text in LICENSE-MIT (also shipped verbatim in the ZIP archives).
 Applies to:
-- All Python source code: figures/scripts/*.py (including figures/scripts/_style.py,
-  make_all_figures.py, fig1_host_device.py, fig2_levers.py, fig3_hardware.py),
-  scripts/*.py (audit_numbers.py, check_public_safety.py, build_zenodo_package.py),
-  and tests/*.py (including tests/__init__.py and tests/test_audit_numbers.py)
-- Build automation and dependency lists: Makefile, requirements.txt, and
-  figures/scripts/requirements.txt
-- Repository-only git ignore configuration: .gitignore (git repository metadata,
-  not shipped in the source ZIP and not uploaded to Zenodo)
-- MIT license text file itself: LICENSE-MIT
+- `Makefile` — build and test automation
+- `.gitignore` — repository git ignore rules
+- `.dockerignore` — container build-context ignore rules
+- `requirements.txt` — report plotting dependency list
+- `image/Dockerfile` — COPY-only fallback image build script
+- `scripts/` — public standard-library Python scripts (audit, safety, packaging, image redline checks)
+- `figures/scripts/` — figure generation Python scripts and their requirements list
+- `tests/` — standard-library unit tests and self-authored test stubs under tests/stubs/
+- `train/run_train.sh` — bundle training entry script (derived from official starter; see NOTICE.md)
+- `train/opt/run_train_opt.sh` — F6 wrapper script (self-authored; official base SHA pin inside)
+- `infer/predict.sh` — inference streaming entry script (derived from official starter; see NOTICE.md)
+- `train/recipes/` — all training recipe JSON files
+- `train/f6/` — self-authored F6 injection/operator Python modules and machine-generated configuration artifacts (bucket plan JSON, f6-plans observation JSON and plan `.npz` arrays, autotune_seed `manifest.json` and `.best_config` scalar tuning cache configs)
+- `LICENSE-MIT` — MIT license text file itself
 
 Group B - Creative Commons Attribution 4.0 International (CC BY 4.0)
 SPDX-License-Identifier: CC-BY-4.0
-Full legal code in LICENSE-CC-BY-4.0 (included verbatim in the source ZIP).
+Full legal code in LICENSE-CC-BY-4.0 (also shipped verbatim in the ZIP archives).
 Applies to:
-- Report text, tables, and LaTeX typesetting sources: report/main.tex,
-  report/preamble.tex, report/sections/*.tex (sections 01-10 and appendix.tex)
-- Bibliographic entry source: report/references.bib
-- TikZ diagram typesetting source: diagrams/our_stack.tex
-- Figures and visual design: figures/*.pdf and figures/*.png
-- Report PDF document: distributed upload artifact named
-  Zhang_DPA4C_S5000_PyTorch_Report.pdf (compiled inside the repository as report.pdf;
-  the compiled root report.pdf is tracked for offline inspection and is uploaded as
-  the separate PDF artifact, not inside the source ZIP)
-- Curated data and metadata: data/*.csv and metadata/zenodo-metadata.json
-- Documentation prose and reconciliation notes: README.md, metadata/README.md,
-  data/provenance.md, and number_audit.md
-- CC BY 4.0 legal code file itself: LICENSE-CC-BY-4.0
+- `README.md` — English repository documentation
+- `README.zh.md` — Chinese repository documentation
+- `NOTICE.md` — third-party and official starter provenance/attribution notices
+- `LICENSE` — this dual-license declaration file itself
+- `LICENSE-CC-BY-4.0` — CC BY 4.0 legal code file itself
+- `image/README.md` — image layer and container provenance documentation
+- `provenance/` — submission provenance notes and historical submission manifest record
+- `metadata/` — Zenodo deposit metadata JSON files and metadata/README.md
+- `report/` — report main.tex, preamble.tex, sections/*.tex, appendix, references.bib (and local LaTeX intermediates if built)
+- `report.pdf` — compiled report PDF (also uploaded on Zenodo under its artifact filename)
+- `diagrams/` — TikZ diagram source (our_stack.tex)
+- `figures/fig1_host_device_capture.pdf` — report figure
+- `figures/fig1_host_device_capture.png` — report figure
+- `figures/fig2_lever_effects.pdf` — report figure
+- `figures/fig2_lever_effects.png` — report figure
+- `figures/fig3_hardware_anchors.pdf` — report figure
+- `figures/fig3_hardware_anchors.png` — report figure
+- `data/` — 28 curated CSV tables and data/provenance.md
+- `number_audit.md` — human-readable number reconciliation ledger and manifest
 
-Dual-license declaration file (explicitly separate from Groups A and B):
-- LICENSE: this file itself. It states the canonical rule and the Group A / Group B
-  assignment above and is included in both the repository and the source ZIP.
-
-Neither official organizer PDF/JPG files nor third-party hand-written device kernel
-(.mu) source files are redistributed in this archive.
+Files intentionally NOT distributed in this repository (and therefore outside this
+repository's file partition): official pristine `run_train_base.sh`, official starter
+`infer/md.sh` (if copied locally by a user, both are gitignored), official F6 overlay modules
+from `/opt/dpa4-delivery/f6/overlay.tar.gz` inside the official baseline image, official
+competition PDF/JPG documents, third-party `.mu` device kernel sources, and model weights /
+training trajectories under `application/`.
