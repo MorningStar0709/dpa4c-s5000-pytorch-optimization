@@ -3,23 +3,32 @@
 
 Output (`--out <path-to-zip>`) is a deterministic zip with all members under one
 top-level directory `DPA4C_S5000_v9af_Code/` plus a `SHA256SUMS` manifest inside
-that top-level directory (standard `sha256sum -c` format with paths relative to
-the zip root).
+that top-level directory. `SHA256SUMS` lists every payload member (never itself)
+in standard `sha256sum` format with paths relative to `SHA256SUMS`'s directory,
+so after unpacking you can run:
+    cd DPA4C_S5000_v9af_Code && sha256sum -c SHA256SUMS
 
 Included content (repository-relative paths preserved inside TOP_DIR):
   - train/ (excluding any local official train/opt/run_train_base.sh)
   - infer/ (only infer/predict.sh; any local official infer/md.sh excluded)
   - image/ (Dockerfile and README.md)
-  - tests/ (Python sources only; no __pycache__ or .pyc)
+  - tests/ (self-contained Python tests and stubs; excludes report-data test
+    tests/test_audit_numbers.py which requires data/ and report/, plus no
+    __pycache__ or .pyc). Inside the unpacked code ZIP root,
+    `python3 -B -m unittest discover -s tests -t .` passes on any CPU.
   - scripts/ (public Python scripts)
   - provenance/ (PROVENANCE.md and the historical submission manifest)
+  - metadata/ (Zenodo metadata JSON files and metadata/README.md)
   - root files: README.md, README.zh.md, LICENSE, LICENSE-MIT, LICENSE-CC-BY-4.0,
     NOTICE.md, Makefile
 
 Excluded: .git* metadata, data/, report/ LaTeX sources, report.pdf, number_audit.md,
+tests/test_audit_numbers.py (in the ZIP only; still required in source repo),
 application/, tools/, run_train_base.sh, md.sh, model checkpoints / .pt / .so /
 .mubin files. Report PDF (report.pdf, renamed to Zhang_DPA4C_S5000_PyTorch_Report.pdf
 on upload) is uploaded as a separate second file on the Zenodo Software record.
+Because data/ is excluded, audit_numbers.py cannot run from inside the standalone
+code ZIP; run it in a full git checkout or the report source archive.
 
 Determinism: fixed timestamp (2026-12-28 00:00:00), sorted member order, explicit
 Unix permission bits, ZIP_DEFLATED level 9. Two runs over identical inputs produce
@@ -42,7 +51,7 @@ TOP_DIR = "DPA4C_S5000_v9af_Code"
 ZIP_DATE_TIME = (2026, 12, 28, 0, 0, 0)
 MANIFEST_NAME = "SHA256SUMS"
 
-INCLUDE_DIRS = ("train", "infer", "image", "tests", "scripts", "provenance")
+INCLUDE_DIRS = ("train", "infer", "image", "tests", "scripts", "provenance", "metadata")
 INCLUDE_SUFFIXES_BY_DIR = {
     "train": {".py", ".sh", ".json", ".npz", ".best_config"},
     "infer": {".sh"},
@@ -50,6 +59,7 @@ INCLUDE_SUFFIXES_BY_DIR = {
     "tests": {".py", ".md"},
     "scripts": {".py"},
     "provenance": {".md", ".sha256"},
+    "metadata": {".json", ".md"},
 }
 ROOT_FILES = [
     "Makefile",
@@ -61,6 +71,10 @@ ROOT_FILES = [
     "NOTICE.md",
 ]
 
+EXCLUDED_REL_PATHS = {
+    # Report-data tests belong to the full repository and report source archive.
+    "tests/test_audit_numbers.py",
+}
 EXCLUDED_FILENAMES = {"run_train_base.sh", "md.sh", ".gitignore", ".gitattributes", ".dockerignore"}
 EXCLUDED_PARTS = {".git", "__pycache__", ".venv", "build", "dist", "application", "tools", "runs", "vendor"}
 
@@ -91,6 +105,9 @@ def collect_files(root: Path) -> list[Path]:
         "scripts/check_image_redlines.py",
         "provenance/PROVENANCE.md",
         "provenance/submission-173827.manifest.sha256",
+        "metadata/zenodo-metadata.json",
+        "metadata/software-zenodo-metadata.json",
+        "metadata/README.md",
     ] + ROOT_FILES
     missing = [rel for rel in required if not (root / rel).is_file()]
     if missing:
@@ -107,6 +124,8 @@ def collect_files(root: Path) -> list[Path]:
                 continue
             rel = p.relative_to(root)
             rel_str = rel.as_posix()
+            if rel_str in EXCLUDED_REL_PATHS:
+                continue
             if any(part in EXCLUDED_PARTS or part.startswith(".git") for part in rel.parts):
                 continue
             if any(part in ("train_opt", "train_opt_exp") for part in rel.parts[:-1]):
@@ -159,11 +178,14 @@ def build_zip(root: Path, out_path: Path) -> tuple[int, str]:
             print("  " + item, file=sys.stderr)
         raise SystemExit(1)
 
+    # Manifest paths are relative to TOP_DIR (the directory holding SHA256SUMS),
+    # so `cd DPA4C_S5000_v9af_Code && sha256sum -c SHA256SUMS` works directly.
+    # SHA256SUMS never lists itself.
     manifest_lines = []
     for rel in sorted(payloads):
         raw = payloads[rel][0]
         sha = hashlib.sha256(raw).hexdigest()
-        manifest_lines.append(f"{sha}  {TOP_DIR}/{rel}")
+        manifest_lines.append(f"{sha}  {rel}")
     manifest_bytes = ("\n".join(manifest_lines) + "\n").encode("utf-8")
 
     with zipfile.ZipFile(out_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
@@ -187,21 +209,26 @@ def build_zip(root: Path, out_path: Path) -> tuple[int, str]:
             raise SystemExit("ERROR: archive member set does not match manifest plan")
         recorded: dict[str, str] = {}
         for line in zf.read(manifest_member).decode("utf-8").splitlines():
-            sha, mpath = line.split("  ", 1)
-            recorded[mpath] = sha
-        if set(recorded) != expected_members:
+            sha, rel_path = line.split("  ", 1)
+            recorded[rel_path] = sha
+        expected_rel = set(payloads)
+        if set(recorded) != expected_rel or MANIFEST_NAME in recorded:
             raise SystemExit("ERROR: SHA256SUMS path set mismatch")
-        for mpath, sha in recorded.items():
+        for rel, sha in recorded.items():
+            mpath = prefix + rel
             raw = zf.read(mpath)
             if hashlib.sha256(raw).hexdigest() != sha:
                 raise SystemExit(f"ERROR: SHA256SUMS hash mismatch for {mpath}")
-            rel = mpath[len(prefix):]
             for issue in safety.find_issues_for_bytes(raw, rel, suffix_hint=Path(rel).suffix):
                 print(f"ERROR: post-check safety failure: {issue}", file=sys.stderr)
                 raise SystemExit(1)
-        for forbidden in ("data/", "report/", ".git", "__pycache__", ".pyc"):
-            if any(forbidden in n for n in names):
-                raise SystemExit(f"ERROR: forbidden substring {forbidden!r} in archive member")
+        for member in names:
+            rel = member[len(prefix):]
+            parts = rel.split("/")
+            if rel.startswith("data/") or rel.startswith("report/"):
+                raise SystemExit(f"ERROR: forbidden report directory in archive member: {member}")
+            if any(p.startswith(".git") for p in parts) or "__pycache__" in parts or rel.endswith((".pyc", ".pyo")):
+                raise SystemExit(f"ERROR: forbidden cache/git entry in archive member: {member}")
 
     zip_sha = hashlib.sha256(out_path.read_bytes()).hexdigest()
     return len(payloads), zip_sha

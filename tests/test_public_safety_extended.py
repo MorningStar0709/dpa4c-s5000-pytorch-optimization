@@ -42,7 +42,11 @@ class PublicSafetyExtendedTests(unittest.TestCase):
     def test_repo_clean_and_cli_exit_0(self):
         issues, n = cps.scan_tree(ROOT)
         self.assertEqual(issues, [], issues[:10])
-        self.assertGreater(n, 700)
+        # scan_tree's reported text-file count must equal its own text-file walk on
+        # whatever tree this is (full git checkout or unpacked code ZIP), and be a
+        # non-trivial tree size (no hardcoded full-repo-only threshold).
+        self.assertEqual(n, len(cps.iter_text_files(ROOT)))
+        self.assertGreater(n, 100)
         proc = run_cli(ROOT)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("PUBLIC SAFETY PASS: 0 issues", proc.stdout)

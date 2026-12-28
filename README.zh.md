@@ -211,8 +211,10 @@ python3 -B scripts/check_image_redlines.py image/Dockerfile
 
 - `scripts/audit_numbers.py`：退出码 `0`，末行 `total checks: 967`（子项含 368 项 manifest 字面量检查、75 项杠杆矩阵检查等）。它核验三层内容：(a) 图数据加载函数的返回值与独立读取 CSV 完全一致；(b) `number_audit.md` manifest 中每个字面量都等于其格式化后的 CSV 推导值，并在指定 `.tex` 文件中以数字词边界出现；(c) 跨文件与代数恒等式（半 ULP 舍入界内的几何均值与开方分数、由 142 行重算的榜单分布/中位数/排名、启动次数桥、载荷比值与附录表行、L8 三明治比值、`2*M*K*N/t` GEMM 速率、完整 SHA-256 摘要、图 PDF MediaBox `6.3` 英寸宽度、溯源覆盖率）。它审计 `data/` 与 `report/` 中的报告数据（需在完整 git 检出或报告源码包内运行）。
 - `scripts/check_public_safety.py`：退出码 `0`，输出 `PUBLIC SAFETY PASS: 0 issues ...`。它执行内部路径、token、明文 secret 赋值和 CJK 规则（只有 `README.zh.md` 允许含 CJK），并叠加二次分发红线：按每个文件的字节黑名单拦截官方 pristine `run_train_base.sh` SHA-256（`0ac0cef...`）与官方 starter `md.sh` SHA-256（`caa84ac...`）；拦截 `tools/`、`application/`、`runs/`、`train_opt`/`train_opt_exp`、`vendor/`/`tests/vendor/` 以及内部 gate/trace 文件路径；禁止 `.pt`/`.pt2`/`.so`/`.mubin` 二进制；`.npz` 仅允许在 `train/f6/f6-plans/` 下且单文件小于 5 MiB。对字节忠实的上游注释/元数据字符串的最小豁免严格钉在文件精确 SHA-256 上（详见 `provenance/PROVENANCE.md` 第 4 节）。
-- `unittest discover`：运行原有的 10 个报告审计测试，加上全部新增的代码模块、shell 包装器、公共安全、打包、镜像红线、LICENSE、溯源与中英一致性测试。在完整 git 检出上 **0 个测试被跳过**。
+- `unittest discover`（或 `make test`）：在完整的 `git clone` 上运行全部 114 个测试（原有 10 个报告审计测试 + 104 个代码/shell/安全/打包/镜像/许可/溯源/双语一致性测试），**0 个跳过**。在单独解包的 **Zenodo 代码 Software ZIP**（`DPA4C_S5000_v9af_Code/`）根目录里，直接运行同一命令（或 `make test`）同样开箱全绿：发现包内自带的 104 个测试（`tests/test_audit_numbers.py` 有意不打入代码 zip），**0 failure、0 error、0 skip**（打包自测包装方法只在自己的嵌套子进程内部跳过一次以防无限递归，直接运行时不跳过）。
 - `scripts/check_image_redlines.py`：静态核验 `image/Dockerfile` 只用 `FROM`（官方 `t4-r4` 基线）和 `COPY`（源在构建上下文内真实存在、目标在 `/opt/dpa-opt/` 下、不含官方脚本），且无 `RUN`/`ENV`/`ENTRYPOINT` 或悬空 `COPY`。
+
+完整 git 检出与单独代码 zip 的区别：完整 `git clone` 带有 `data/` 与 `report/`，因此可以运行 `python3 scripts/audit_numbers.py` 和 `make audit`（Zenodo `10.5281/zenodo.25711200` 的报告源码包也可以）。单独的代码 Software zip 按契约不含 `data/` 和 `report/` LaTeX，因此**不要在单独代码 zip 内运行 `audit_numbers.py`**；在代码 zip 根目录运行 `python3 -B -m unittest discover -s tests -t .`（或 `make test`）、`python3 -B scripts/check_public_safety.py` 与 `python3 -B scripts/check_image_redlines.py image/Dockerfile` 即可，这三条命令在代码 zip 内都能独立通过。解包代码 zip 时请用 `unzip`（或任何按 `ZipInfo.external_attr` 恢复 Unix 权限位的工具），以保留三个 `.sh` 脚本的可执行位。
 
 ### Test coverage and intentionally excluded tests
 
@@ -226,7 +228,7 @@ python3 -B scripts/check_image_redlines.py image/Dockerfile
 | `tests/test_h1b_fast_guard.py` + `tests/stubs/` | `h1b_fast_guard.py` `install()` env 门与幂等性；未变状态在冷/热缓存下通过且零回退；storage/指针/offset/shape/stride/dtype/version/模式/线程/流/代际/`p.grad` 身份变更触发异常并撤销 lease；结构异常与 token 对象替换回退原 guard/原 maps guard 且不抛错、不撤销 |
 | `tests/test_h1b_frameid_a08.py` | `h1b_frameid_a08.py` `FrameIdSampler` 构造校验拒绝（混合体系、非空 modifier、`pair_margin`、batch size 非 1、多 set、缺 hook、空体系）、install/uninstall 与非激活态透传、`next_frame` 正常路径与帧命名，以及重复捕获/缺标记/`pick_idx` 不匹配/非法 `idx`/`set_count`/set 名/总体越界的 fail-closed 分支 |
 | `tests/test_compiler_and_loss_fusion.py` | `inductor_tiling.py` 关闭/开启配置应用与三个 Inductor 入口重施加；`loss_fusion.py` `_block` 2 的幂夹取、`_view` 语义，以及 `_prepare` 正常路径和全部 fail-closed 回退原因字符串（`mae`、`loss_func`、`huber`、`relative_f`、`flags`、`terms`、`extra_terms`、`ragged`、`frame_mask`、`no_mask`、`labels`、`mask`、`dtype`、`shape`）；全部 615 个文件的 `autotune_seed` `manifest.json` 大小/SHA-256 核验与 `install()` 门控（写盘全部 mock） |
-| `tests/test_public_safety_extended.py`、`tests/test_image_redlines.py`、`tests/test_build_code_package.py` | 新增公共安全红线的正反例与精确 SHA 豁免约束；`image/Dockerfile` 红线正例和 15 个以上反例 Dockerfile；代码 ZIP 字节级确定性、`SHA256SUMS`（并用外部 `sha256sum -c` 核验）、内容与权限/禁用项检查，以及在解包后的 ZIP 内实际运行安全扫描与代码单测 |
+| `tests/test_public_safety_extended.py`、`tests/test_image_redlines.py`、`tests/test_build_code_package.py` | 新增公共安全红线的正反例与精确 SHA 豁免约束；`image/Dockerfile` 红线正例和 15 个以上反例 Dockerfile；代码 zip 字节级确定性、`SHA256SUMS`（不列自身，用外部 `sha256sum -c SHA256SUMS` 核验）、内容与权限/禁用项检查，按 `external_attr` chmod 纯标准库解包后在代码 zip 内真实运行全量 `unittest discover`（嵌套内层仅让自指包装用例跳过一次；用户直接运行 0 skip） |
 | `tests/test_provenance_and_metadata.py` | 溯源 SHA-256 表与磁盘上全部 686 个文件逐一核对，并核对历史 manifest 哈希；`LICENSE` Group A/Group B 对每个仓库文件（含 `LICENSE` 与 `README.zh.md`）构成互不重叠的精确二分；中英文 README 的表格/标题/bash 块/徽章一致性与链接检查；报告/软件元数据字段与互链；`NOTICE.md` 内容检查 |
 
 以下开发期测试**有意不收入**公开仓，原因如下：
@@ -242,18 +244,18 @@ python3 -B scripts/check_image_redlines.py image/Dockerfile
 两个独立的确定性打包脚本分别服务两个 Zenodo 记录：
 
 ```bash
-# 1. Code Software ZIP (v9af implementation code, tests, scripts, docs, provenance; no data/ or report/ LaTeX):
+# 1. Code Software ZIP (code, self-contained tests, metadata, scripts, docs, provenance; no data/ or report/ LaTeX):
 python3 -B scripts/build_code_package.py --out /tmp/dpa-code-release/DPA4C_S5000_v9af_Code.zip
 
-# Verify the built-in manifest inside an extracted code ZIP (paths in SHA256SUMS are relative to zip root):
-python3 -c "import zipfile; zipfile.ZipFile('/tmp/dpa-code-release/DPA4C_S5000_v9af_Code.zip').extractall('/tmp/dpa-code-release/extract')"
-(cd /tmp/dpa-code-release/extract && sha256sum -c DPA4C_S5000_v9af_Code/SHA256SUMS)
+# Unpack preserving Unix exec bits (unzip restores ZipInfo.external_attr modes), verify SHA256SUMS, and run self-contained tests:
+unzip -q -o /tmp/dpa-code-release/DPA4C_S5000_v9af_Code.zip -d /tmp/dpa-code-release/extract
+(cd /tmp/dpa-code-release/extract/DPA4C_S5000_v9af_Code && sha256sum -c SHA256SUMS && python3 -B -m unittest discover -s tests -t .)
 
 # 2. Report record artifacts (report PDF copy + report LaTeX/figure/data source ZIP) into dist/ (gitignored):
 python3 -B scripts/build_zenodo_package.py --out dist/report-zenodo
 ```
 
-- `scripts/build_code_package.py` 构建确定性 ZIP（固定 mtime `2026-12-28`、成员排序、显式 Unix 权限位、`ZIP_DEFLATED` level 9）：相同输入连续构建两次 SHA-256 完全相同。所有成员位于 `DPA4C_S5000_v9af_Code/` 下。包含 `train/`（不含 `run_train_base.sh`）、`infer/predict.sh`、`image/`、`tests/`（仅 `.py`，无 `.pyc`）、`scripts/*.py`、`provenance/`、`README.md`、`README.zh.md`、`LICENSE*`、`NOTICE.md` 与 `Makefile`，并在 ZIP 内置 `SHA256SUMS` 清单（写盘后脚本会自动复核）。只要任一候选文件未过 `check_public_safety` 规则，构建即中止。它排除 `.git*`、`data/`、`report/` LaTeX 源、`report.pdf`、`number_audit.md`、`application/` 与 `tools/`。代码 ZIP 内附带的 `Makefile` 的 `test`/`audit` 目标面向完整报告数据（`test_audit_numbers.py` 需要 `data/` 与 `report/`），因此在单独解包的代码 ZIP 里请运行 `python3 scripts/check_public_safety.py` 与代码单测模块（确切已验证列表见 `tests/test_build_code_package.py`）；在完整 git 检出里 `make test` 运行全部测试。
+- `scripts/build_code_package.py` 构建确定性 ZIP（固定 mtime `2026-12-28`、成员排序、显式 Unix 权限位、`ZIP_DEFLATED` level 9）：相同输入连续构建两次 SHA-256 完全相同。所有成员位于 `DPA4C_S5000_v9af_Code/` 下。包含 `train/`（不含 `run_train_base.sh`）、`infer/`（`predict.sh`）、`image/`、`tests/`（仅 `.py`，不含 `tests/test_audit_numbers.py`，无 `.pyc`）、`scripts/*.py`、`provenance/`、`metadata/`（Zenodo 元数据 JSON 与 `metadata/README.md`）、`README.md`、`README.zh.md`、`LICENSE*`、`NOTICE.md` 与 `Makefile`，并在 ZIP 内置 `SHA256SUMS` 清单（写盘后脚本自动复核）。`SHA256SUMS` 位于 `DPA4C_S5000_v9af_Code/` 下，用相对该目录的路径列出其余全部成员（从不列自身），因此在目录内直接运行 `sha256sum -c SHA256SUMS` 即可。只要任一候选文件未过 `check_public_safety` 规则，构建即中止；同时它仍要求源仓库中存在 `tests/test_audit_numbers.py` 作为打包输入前置检查。它排除 `.git*`、`data/`、`report/` LaTeX 源、`report.pdf`、`number_audit.md`、`application/` 与 `tools/`。在单独解包的代码 zip 根目录内，`make test`（或 `python3 -B -m unittest discover -s tests -t .`）、`make safety` 和 `make check-image` 都能正常运行并通过；`make audit`（以及 `scripts/audit_numbers.py`）依赖报告 `data/`，需在完整 git 检出或报告源码包内运行。
 - `scripts/build_zenodo_package.py` 保留原有职责，服务**报告记录**：在输出目录写出 `Zhang_DPA4C_S5000_PyTorch_Report.pdf`（根 `report.pdf` 副本）与 `DPA4C_S5000_PyTorch_Source.zip`（统一顶层目录 `DPA4C_S5000_PyTorch_Source/`，内含报告 LaTeX/bib、TikZ 图、图与绘图脚本、`data/` CSV 与溯源、`metadata/`、报告脚本、`tests/__init__.py` + `tests/test_audit_numbers.py`（使报告源码包内的测试不依赖 `train/` 也能自洽运行）、`number_audit.md`、`Makefile`、`requirements.txt`、`README*` 与许可证文件）。
 - `Makefile` 目标：`make test`（单元测试）、`make safety`（公共安全）、`make check-image`（Dockerfile 红线）、`make audit`（上述三项加 967 项数字检查）、`make package-code`（生成 `dist/DPA4C_S5000_v9af_Code.zip`）、`make package-report`（生成 `dist/report-zenodo/`）。完整报告目标 `make figures`、`make report`（需要带 `latexmk`、`biber`、`lmodern`、`biblatex`、`siunitx`、`tikz`、`booktabs`、`tabularx` 的 TeX Live）与 `make clean` 同样保留。
 
@@ -283,7 +285,7 @@ python3 -B scripts/build_zenodo_package.py --out dist/report-zenodo
 | 渠道 | 内容 |
 |---|---|
 | GitHub 仓库（`MorningStar0709/dpa4c-s5000-pytorch-optimization`） | 完整源码树：v9af 实现代码（`train/`、`infer/predict.sh`、`image/`）、测试与脚本、溯源与许可声明，以及 `report.pdf`、`report/` LaTeX、`figures/`、`diagrams/`、`data/`（28 个 CSV + `provenance.md`）和 `number_audit.md` |
-| Zenodo 代码 Software 记录（概念 DOI `10.5281/zenodo.25712439`；发布后版本 DOI `10.5281/zenodo.25712440`） | 两个独立上传文件：由 `scripts/build_code_package.py` 构建的代码 Software ZIP（代码 + 测试 + 脚本 + 文档 + 溯源；不含 `data/` 或 `report/` LaTeX）**以及**作为第二个独立文件的编译报告 PDF |
+| Zenodo 代码 Software 记录（概念 DOI `10.5281/zenodo.25712439`；发布后版本 DOI `10.5281/zenodo.25712440`） | 两个独立上传文件：由 `scripts/build_code_package.py` 构建的代码 Software ZIP（代码 + 可自测的代码测试 + `metadata/` + 脚本 + 文档 + 溯源 + `SHA256SUMS`；不含 `data/`、`report/` LaTeX 或 `test_audit_numbers.py`，解包后全量测试发现开箱全绿）**以及**作为第二个独立文件的编译报告 PDF |
 | Zenodo 报告记录（版本 DOI `10.5281/zenodo.25711200`；概念 DOI `10.5281/zenodo.25711199`） | 两个上传文件：`Zhang_DPA4C_S5000_PyTorch_Report.pdf` 与由 `scripts/build_zenodo_package.py` 构建的报告源码包 `DPA4C_S5000_PyTorch_Source.zip`（LaTeX/TikZ、图与绘图脚本、28 个整理后的 CSV、`number_audit.md`、报告脚本与报告测试、许可证） |
 
 沿用原配套发布仓的报告归档说明：

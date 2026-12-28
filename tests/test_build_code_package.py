@@ -1,9 +1,10 @@
-"""Tests for scripts/build_code_package.py: determinism, manifest, boundaries, usability."""
+"""Tests for scripts/build_code_package.py: determinism, manifest, boundaries, self-test."""
 
 from __future__ import annotations
 
 import hashlib
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -15,10 +16,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "build_code_package.py"
 TOP_DIR = "DPA4C_S5000_v9af_Code"
+INNER_ENV_FLAG = "DPA_CODE_ZIP_SELFTEST_INNER"
 
 
 def sha256_file(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def extract_zip_preserving_modes(zip_path: Path, dest: Path) -> Path:
+    """Pure-stdlib unpack that restores Unix permission bits from ZipInfo.external_attr.
+
+    (zipfile.extractall on CPython does not restore x-bits from external_attr, so
+    shell scripts would look non-executable after unpack.)
+    """
+    dest = dest.resolve()
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for info in zf.infolist():
+            target = (dest / info.filename).resolve()
+            if not target.is_relative_to(dest):
+                raise AssertionError(f"unsafe member path outside destination: {info.filename}")
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(zf.read(info.filename))
+            mode = (info.external_attr >> 16) & 0o777
+            if mode:
+                target.chmod(mode)
+    return dest / TOP_DIR
 
 
 class CodePackageTests(unittest.TestCase):
@@ -26,11 +51,24 @@ class CodePackageTests(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp_ctx = tempfile.TemporaryDirectory()
         cls.tmp = Path(cls.tmp_ctx.name)
+        # When this test module itself runs inside an unpacked code ZIP, ROOT lacks
+        # tests/test_audit_numbers.py (intentionally excluded from code ZIPs). Assemble
+        # a temporary packaging source root with that required input path present;
+        # build_code_package.py excludes it from the ZIP output regardless.
+        if (ROOT / "tests" / "test_audit_numbers.py").is_file():
+            cls.src_root = ROOT
+        else:
+            cls.src_root = cls.tmp / "synthetic-src-root"
+            shutil.copytree(ROOT, cls.src_root, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            (cls.src_root / "tests" / "test_audit_numbers.py").write_text(
+                '"""Packaging-input placeholder for inner code-ZIP builder tests (excluded from ZIP output)."""\n',
+                encoding="utf-8",
+            )
         cls.z1 = cls.tmp / "a" / "code1.zip"
         cls.z2 = cls.tmp / "b" / "code2.zip"
         for z in (cls.z1, cls.z2):
             r = subprocess.run(
-                [sys.executable, "-B", str(SCRIPT), "--out", str(z)],
+                [sys.executable, "-B", str(SCRIPT), "--root", str(cls.src_root), "--out", str(z)],
                 capture_output=True, text=True, timeout=120,
             )
             assert r.returncode == 0, r.stdout + r.stderr
@@ -56,23 +94,26 @@ class CodePackageTests(unittest.TestCase):
 
             recorded = {}
             for line in zf.read(manifest_member).decode("utf-8").splitlines():
-                h, p = line.split("  ", 1)
+                h, rel = line.split("  ", 1)
                 self.assertRegex(h, r"^[0-9a-f]{64}$")
-                recorded[p] = h
-            expected_members = set(names) - {manifest_member}
-            self.assertEqual(set(recorded), expected_members)
-            for p, h in recorded.items():
-                self.assertEqual(hashlib.sha256(zf.read(p)).hexdigest(), h, p)
+                self.assertFalse(rel.startswith("/") or ".." in rel.split("/"), rel)
+                self.assertNotEqual(rel, "SHA256SUMS", "SHA256SUMS must never list itself")
+                recorded[rel] = h
+            expected_rel = {n[len(prefix):] for n in names if n != manifest_member}
+            self.assertEqual(set(recorded), expected_rel)
+            for rel, h in recorded.items():
+                self.assertEqual(hashlib.sha256(zf.read(prefix + rel)).hexdigest(), h, rel)
 
-            extract_dir = self.tmp / "extracted"
-            if extract_dir.exists():
-                shutil.rmtree(extract_dir)
-            zf.extractall(extract_dir)
+        extract_root = self.tmp / "extracted-manifest"
+        if extract_root.exists():
+            shutil.rmtree(extract_root)
+        top = extract_zip_preserving_modes(self.z1, extract_root)
+        self.assertEqual(top, extract_root.resolve() / TOP_DIR)
 
         if shutil.which("sha256sum"):
             r = subprocess.run(
-                ["sha256sum", "-c", f"{TOP_DIR}/SHA256SUMS"],
-                cwd=str(extract_dir), capture_output=True, text=True, timeout=60,
+                ["sha256sum", "-c", "SHA256SUMS"],
+                cwd=str(top), capture_output=True, text=True, timeout=60,
             )
             self.assertEqual(r.returncode, 0, r.stdout[-2000:] + r.stderr)
 
@@ -89,7 +130,9 @@ class CodePackageTests(unittest.TestCase):
                 "infer/predict.sh",
                 "image/Dockerfile",
                 "image/README.md",
-                "tests/test_audit_numbers.py",
+                "metadata/zenodo-metadata.json",
+                "metadata/software-zenodo-metadata.json",
+                "metadata/README.md",
                 "scripts/audit_numbers.py",
                 "scripts/check_public_safety.py",
                 "scripts/check_image_redlines.py",
@@ -106,6 +149,11 @@ class CodePackageTests(unittest.TestCase):
             ]
             for r in required:
                 self.assertIn(r, rels, r)
+
+            # Source repo still keeps test_audit_numbers.py (tested by this method below
+            # and by report source archive), while code ZIP excludes that data-bound test.
+            self.assertTrue((ROOT / "tests" / "test_audit_numbers.py").is_file() or ROOT.name == TOP_DIR)
+            self.assertNotIn("tests/test_audit_numbers.py", rels)
 
             f6_py = [r for r in rels if r.startswith("train/f6/") and r.endswith(".py")]
             self.assertEqual(len(f6_py), 16)
@@ -130,12 +178,34 @@ class CodePackageTests(unittest.TestCase):
                 mode = infos[prefix + sh].external_attr >> 16
                 self.assertTrue(mode & 0o111, f"{sh} must be executable in zip, mode={oct(mode)}")
 
-    def test_safety_scan_and_code_unit_tests_pass_inside_extracted_zip(self):
-        extract_dir = self.tmp / "extracted"
-        top = extract_dir / TOP_DIR
+    @unittest.skipIf(
+        os.environ.get("DPA_CODE_ZIP_SELFTEST_INNER") == "1",
+        "self-referential outer code-zip packaging test skipped once inside inner zip self-test",
+    )
+    def test_extracted_code_zip_self_test_discovery_passes(self):
+        extract_root = self.tmp / "selftest-tree"
+        if extract_root.exists():
+            shutil.rmtree(extract_root)
+        top = extract_zip_preserving_modes(self.z1, extract_root)
         self.assertTrue(top.is_dir())
 
-        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "LC_ALL": "C", "LANG": "C"}
+        # Permission bits preserved on disk after unpack.
+        for sh in ("train/run_train.sh", "train/opt/run_train_opt.sh", "infer/predict.sh"):
+            self.assertTrue((top / sh).stat().st_mode & 0o111, f"unpacked {sh} lost executable bit")
+
+        env = {
+            **os.environ,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "LC_ALL": "C",
+            "LANG": "C",
+        }
+        # Full SHA256SUMS verification against unpacked files on disk.
+        r_sums = subprocess.run(
+            ["sha256sum", "-c", "SHA256SUMS"],
+            cwd=str(top), env=env, capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(r_sums.returncode, 0, r_sums.stdout[-2000:] + r_sums.stderr)
+
         r_safety = subprocess.run(
             [sys.executable, "-B", "scripts/check_public_safety.py"],
             cwd=str(top), env=env, capture_output=True, text=True, timeout=60,
@@ -143,23 +213,21 @@ class CodePackageTests(unittest.TestCase):
         self.assertEqual(r_safety.returncode, 0, r_safety.stdout + r_safety.stderr)
         self.assertIn("0 issues", r_safety.stdout)
 
-        modules = [
-            "tests.test_h1b_fast_guard",
-            "tests.test_wrapper_and_switches",
-            "tests.test_v9j_x7_splitk",
-            "tests.test_v9l_x1_at",
-            "tests.test_h1b_frameid_a08",
-            "tests.test_h1b_inject_and_capacity",
-            "tests.test_compiler_and_loss_fusion",
-        ]
+        # Real full unittest discovery inside unpacked code ZIP, with only this
+        # self-referential wrapper marked skipped once in the inner run.
+        inner_env = {**env, INNER_ENV_FLAG: "1"}
         r_tests = subprocess.run(
-            [sys.executable, "-B", "-m", "unittest", *modules],
-            cwd=str(top), env=env, capture_output=True, text=True, timeout=180,
+            [sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests", "-t", "."],
+            cwd=str(top), env=inner_env, capture_output=True, text=True, timeout=240,
         )
-        self.assertEqual(r_tests.returncode, 0, r_tests.stdout + r_tests.stderr)
-        self.assertIn("OK", r_tests.stderr)
+        combined = r_tests.stdout + r_tests.stderr
+        self.assertEqual(r_tests.returncode, 0, combined[-4000:])
+        self.assertIn("OK (skipped=1)", r_tests.stderr, combined[-2000:])
+        m = re.search(r"Ran (\d+) tests", r_tests.stderr)
+        self.assertIsNotNone(m, r_tests.stderr[-1000:])
+        self.assertGreater(int(m.group(1)), 50, r_tests.stderr[-1000:])
 
-        # Running tests inside extracted zip must not create .pyc / __pycache__.
+        # Inner tests must not create any bytecode caches in the extracted tree.
         self.assertEqual(list(top.rglob("*.pyc")), [])
 
 

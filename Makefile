@@ -12,6 +12,7 @@ report:
 	cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
 	cp report/main.pdf report.pdf
 
+# audit_numbers.py needs report data/ and report/ (full git checkout or report source archive).
 audit: safety check-image
 	$(PYTHON) $(PYFLAGS) scripts/audit_numbers.py
 
@@ -21,6 +22,7 @@ safety:
 check-image:
 	$(PYTHON) $(PYFLAGS) scripts/check_image_redlines.py image/Dockerfile
 
+# Works both in a full git checkout and inside an unpacked code Software ZIP root.
 test:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) $(PYFLAGS) -m unittest discover -s tests -t .
 
