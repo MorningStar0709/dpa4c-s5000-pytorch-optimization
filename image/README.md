@@ -9,12 +9,32 @@ At v9af runtime, the bundle `train/` tree is authoritative:
 - `train/run_train.sh` (the official entry script with our delegation prelude) checks `_entry_dir/opt/run_train_opt.sh` first. When that file exists and `DPA_OPT_TRAIN_DIR` is unset and `DPA_OPT_DELEGATED != 1`, it exports `DPA_TRAIN_F6=1` (only when truly unset), `DPA_OPT_TRAIN_DIR=<bundle>/train/opt`, and `DPA_OPT_DELEGATED=1`, then execs the **bundle-local** `train/opt/run_train_opt.sh`.
 - Only when bundle-local `train/opt/run_train_opt.sh` is absent does `run_train.sh` look at `DPA_OPT_TRAIN_DIR` (or default `/opt/dpa-opt/train`) as a fallback wrapper location.
 
-`image/Dockerfile` therefore lands our payload **only** under `/opt/dpa-opt/` as a fallback layer. It intentionally:
+`image/Dockerfile` therefore lands our payload **only** under `/opt/dpa-opt/` as a fallback layer, **mirroring the bundle `train/` relative layout** so both entry and wrapper path formulas resolve identically to a real bundle:
 
-- uses `FROM` on the official locked baseline `registry.dp.tech/dptech/dp/native/prod-4666715/4591218/dpa4-s5000-baseline:t4-r4-20261208` and nothing else;
+| Repository source (build context) | Image destination |
+|---|---|
+| `train/run_train.sh` | `/opt/dpa-opt/train/run_train.sh` |
+| `train/opt/run_train_opt.sh` | `/opt/dpa-opt/train/opt/run_train_opt.sh` |
+| `train/recipes/` | `/opt/dpa-opt/train/recipes/` |
+| `train/f6/` | `/opt/dpa-opt/train/f6/` |
+| `LICENSE-MIT` | `/opt/dpa-opt/LICENSE-MIT` |
+
+It intentionally:
+
+- uses `FROM` on the official locked baseline `registry.dp.tech/dptech/dp/native/prod-4666715/4591218/dpa4-s5000-baseline:t4-r4-20261208` and nothing else (official `task.md` pins this `t4-r4-20261208` tag; we keep the official specified tag rather than inventing a digest pin);
 - uses `COPY` only (zero `RUN`, zero package installation, zero network fetch, zero `ENV`, zero `ENTRYPOINT`/`CMD`/`USER`/`WORKDIR`/`SHELL` changes);
-- copies only self-contained paths that exist in this repository (`train/run_train.sh`, `train/opt/run_train_opt.sh`, `train/recipes/`, `train/f6/`);
-- does **not** copy official pristine `run_train_base.sh` or official starter `md.sh` (both are excluded from redistribution). If someone invokes an image-layer `run_train_opt.sh` fallback directly, the official base script must still be supplied at runtime via `DPA_TRAIN_BASE_SCRIPT` or alongside `train/opt/` and pass the SHA-256 pin.
+- copies only self-contained paths that exist in this repository and are not excluded by `.dockerignore` (`LICENSE-MIT` is allowed through `.dockerignore` so MIT license text ships with the MIT/starter-derived scripts);
+- does **not** copy official pristine `run_train_base.sh` or official starter `md.sh` (both are excluded from redistribution and blocked by `check_image_redlines.py`).
+
+Why this layout is path-exact (verified from script lines, also enforced by `scripts/check_image_redlines.py` and unit tests):
+
+1. **Entry handoff (`train/run_train.sh` lines 69–89):** when `/opt/dpa-opt/train/run_train.sh` runs with `DPA_OPT_TRAIN_DIR` unset, `_entry_dir` is `/opt/dpa-opt/train` and line 70 finds `${_entry_dir}/opt/run_train_opt.sh` = `/opt/dpa-opt/train/opt/run_train_opt.sh`. It exports `DPA_OPT_TRAIN_DIR=/opt/dpa-opt/train/opt` and `DPA_OPT_DELEGATED=1` and execs that wrapper. For an external bundle whose own `run_train.sh` lacks bundle-local `opt/`, set `DPA_OPT_TRAIN_DIR=/opt/dpa-opt/train/opt` explicitly (line 77 checks `"${_opt_train_dir}/run_train_opt.sh"`, so the variable must point to `/opt/dpa-opt/train/opt`, **not** bare `/opt/dpa-opt/train`).
+2. **Payload lookup (`train/opt/run_train_opt.sh` line 115):** wrapper `SCRIPT_DIR` is `/opt/dpa-opt/train/opt` and `F6_BUNDLE="$SCRIPT_DIR/../f6"` normalizes to `/opt/dpa-opt/train/f6` — exactly where `COPY train/f6/ /opt/dpa-opt/train/f6/` puts `f6_inject.py`, the other 15 `.py` modules, bucket plans, `f6-plans/`, and `autotune_seed/` (recipes are likewise under `/opt/dpa-opt/train/recipes/`).
+3. **`BASE_SCRIPT` lookup (`run_train_opt.sh` lines 36–49) and SHA pin (lines 56–61):** since wrapper `SCRIPT_DIR` is `/opt/dpa-opt/train/opt` and `_OPT_TRAIN_DIR` (`DPA_OPT_TRAIN_DIR`) is `/opt/dpa-opt/train/opt`, the base script candidates are, in order:
+   - `${DPA_OPT_TRAIN_DIR:-/opt/dpa-opt/train}/run_train_base.sh` only when `DPA_OPT_DELEGATED == "1"` **and that file exists** (i.e. `/opt/dpa-opt/train/opt/run_train_base.sh`);
+   - otherwise `${DPA_TRAIN_BASE_SCRIPT}` if non-empty (set `export DPA_TRAIN_BASE_SCRIPT=/path/to/official/run_train_base.sh` inside the container);
+   - otherwise fallback candidates `$SCRIPT_DIR/run_train_base.sh` (`/opt/dpa-opt/train/opt/run_train_base.sh`) and `$SCRIPT_DIR/../run_train_base.sh` (`/opt/dpa-opt/train/run_train_base.sh`).
+   Any chosen file must still hash to `0ac0cefbe442f1dba475756d74a614f14b19be4dc301776bef4b1594753b474c`, or the wrapper exits `2`. The image never contains a baked-in `run_train_base.sh`.
 
 Static check (stdlib only, runs on any CPU):
 

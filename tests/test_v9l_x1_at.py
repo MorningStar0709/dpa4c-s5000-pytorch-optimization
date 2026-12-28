@@ -67,7 +67,8 @@ def run_env_block(block: str, task: str, extra_env: dict | None = None,
                   recipe_payload: dict | None = None,
                   recipe_text: str | None = None) -> subprocess.CompletedProcess:
     env = {k: v for k, v in os.environ.items()
-           if k not in ("DPA_X1_AT", "TORCHINDUCTOR_COORDINATE_DESCENT_TUNING")}
+           if k not in ("DPA_X1_AT", "TORCHINDUCTOR_COORDINATE_DESCENT_TUNING",
+                        "DPA_INDUCTOR_TILING", "DPA_INDUCTOR_TILING_TASKS", "DPA_LOSS_FUSION")}
     env.update(extra_env or {})
     with tempfile.TemporaryDirectory() as td:
         rec = Path(td) / "recipe.json"
@@ -128,22 +129,28 @@ spec = importlib.util.spec_from_file_location("x1_at_under_test", path)
 X1 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(X1)
 
+def _check(cond, msg):
+    if not cond:
+        raise SystemExit("X1_STUB_CHECK_FAILED: " + msg)
+
 if enabled == "0":
-    assert cfx.compile_fx is orig_compile_fx
-    assert Scheduler.__init__ is object.__init__ or not getattr(Scheduler.__init__, "_x1_at_wrapped", False)
-    assert cfg.coordinate_descent_tuning is False
+    _check(cfx.compile_fx is orig_compile_fx, "compile_fx should not be wrapped when disabled")
+    _check(not getattr(Scheduler.__init__, "_x1_at_wrapped", False), "Scheduler should not be wrapped when disabled")
+    _check(cfg.coordinate_descent_tuning is False, "config must remain False when disabled")
+    _check(calls == [], f"no target calls expected when disabled, got {calls}")
     print("OK_OFF")
 else:
-    assert cfg.coordinate_descent_tuning is True
-    assert getattr(cfx.compile_fx, "_x1_at_wrapped", False)
-    assert getattr(Scheduler.__init__, "_x1_at_wrapped", False)
+    _check(cfg.coordinate_descent_tuning is True, "config must be True after import")
+    _check(bool(getattr(cfx.compile_fx, "_x1_at_wrapped", False)), "compile_fx wrapper missing")
+    _check(bool(getattr(Scheduler.__init__, "_x1_at_wrapped", False)), "Scheduler wrapper missing")
     cfg.coordinate_descent_tuning = False
-    assert cfx.compile_fx() == "cfx"
-    assert cfg.coordinate_descent_tuning is True
+    _check(cfx.compile_fx() == "cfx", "wrapped compile_fx must delegate to original")
+    _check(cfg.coordinate_descent_tuning is True, "compile_fx must re-apply config")
     cfg.coordinate_descent_tuning = False
     Scheduler()
-    assert cfg.coordinate_descent_tuning is True
-    assert X1.STATE["installed"] is True and X1.STATE["applied"] >= 2
+    _check(cfg.coordinate_descent_tuning is True, "Scheduler must re-apply config")
+    _check(calls == [("compile_fx", True), ("Scheduler", True)], f"unexpected recorded target calls: {calls}")
+    _check(X1.STATE["installed"] is True and X1.STATE["applied"] >= 2, "STATE must show installed and applied >= 2")
     print("OK_ON")
 '''
 
@@ -320,6 +327,7 @@ class X1ModuleBehaviorTest(unittest.TestCase):
         return subprocess.run(
             [sys.executable, "-c", X1_STUB_RUNNER, str(X1), enabled],
             capture_output=True, text=True, timeout=60,
+            env={**os.environ, "PYTHONOPTIMIZE": "0", "PYTHONDONTWRITEBYTECODE": "1"},
         )
 
     def test_disabled_does_not_patch_or_touch_config(self):

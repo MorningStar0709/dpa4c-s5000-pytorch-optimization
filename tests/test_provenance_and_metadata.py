@@ -138,9 +138,16 @@ class ProvenanceAndLicenseTests(unittest.TestCase):
             self.assertTrue(mode & 0o111, f"{rel} must be executable")
         di_path = ROOT / ".dockerignore"
         if di_path.is_file():
-            di = di_path.read_text(encoding="utf-8").splitlines()
+            di_lines = di_path.read_text(encoding="utf-8").splitlines()
+            di = [l.strip().rstrip("/") for l in di_lines if l.strip() and not l.strip().startswith("#")]
             self.assertIn("train/opt/run_train_base.sh", di)
             self.assertIn("infer/md.sh", di)
+            self.assertIn("LICENSE", di)
+            self.assertIn("LICENSE-CC-BY-4.0", di)
+            self.assertNotIn("LICENSE-MIT", di, ".dockerignore must allow LICENSE-MIT for image COPY")
+            for pat in ("application", "runs", "tools", "train_opt", "train_opt_exp", "tests/vendor",
+                        "playground-arm.zip", "agent_trace.jsonl", "dpa-mtt-s5000-400f6b3d", "docs", "vendor"):
+                self.assertIn(pat, di, f".dockerignore missing {pat}")
 
 
 def table_signatures(md: str) -> list[list[tuple[int, int]]]:
@@ -231,6 +238,40 @@ class BilingualReadmeParityTests(unittest.TestCase):
         cjk_re = re.compile("[\u4e00-\u9fff]")
         self.assertIsNone(cjk_re.search(en))
         self.assertIsNotNone(cjk_re.search(zh))
+
+        # BL2 truth check: recursive JSON diff between A01.json and A01_V4.json is ONLY disp_freq.
+        import json as _json
+        a1 = _json.loads((ROOT / "train/recipes/A01.json").read_text(encoding="utf-8"))
+        v4 = _json.loads((ROOT / "train/recipes/A01_V4.json").read_text(encoding="utf-8"))
+
+        def diff(a, b, prefix=""):
+            out = []
+            if isinstance(a, dict) and isinstance(b, dict):
+                for k in sorted(set(a) | set(b)):
+                    key = f"{prefix}.{k}" if prefix else k
+                    out.extend(diff(a.get(k), b.get(k), key))
+            elif a != b:
+                out.append((prefix, a, b))
+            return out
+
+        self.assertEqual(diff(a1, v4), [("training.disp_freq", 1000, 100)])
+        for doc in (en, zh):
+            self.assertIn("training.disp_freq", doc)
+            self.assertIn("DPA_TRAIN_SYNC_ELIM", doc)
+            self.assertIn("81–87", doc)
+            self.assertIn("run_train_opt.sh", doc)
+
+        # BL3: wrapper for _m existence-check module list extracted from run_train_opt.sh (29 names).
+        wrapper_src = (ROOT / "train/opt/run_train_opt.sh").read_text(encoding="utf-8")
+        m_for = re.search(r"for _m in (.*?); do", wrapper_src, re.S)
+        self.assertIsNotNone(m_for)
+        mods = [tok for tok in m_for.group(1).split() if tok != "\\"]
+        self.assertEqual(len(mods), 29)
+        for doc in (en, zh):
+            for mod in mods:
+                self.assertIn(mod, doc, f"README missing exact for _m module {mod}")
+            for absent_mod in ("graph_preload_cache", "fast_guard", "metadata_census"):
+                self.assertIn(absent_mod, doc)
 
 
 class MetadataDraftTests(unittest.TestCase):

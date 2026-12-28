@@ -134,6 +134,10 @@ class SwitchValidationBlockTests(unittest.TestCase):
             self.assertEqual(r.returncode, 3)
             self.assertIn("unverified", r.stderr)
             self.assertEqual(run_validation({sw: "0"}).returncode, 0)
+            # BL1: checked BEFORE the DPA_TRAIN_F6 branch, so even DPA_TRAIN_F6=0 refuses with exit 3.
+            r_off = run_validation({"DPA_TRAIN_F6": "0", sw: "1", "BASE_SCRIPT": "/bin/true"})
+            self.assertEqual(r_off.returncode, 3, r_off.stdout + r_off.stderr)
+            self.assertIn("unverified", r_off.stderr)
 
     def test_fast_guard_gate_defaults_and_invalid(self):
         r = run_validation({})
@@ -170,6 +174,13 @@ class DerivedEnvBlockTests(unittest.TestCase):
             self.assertIn(f"Inductor tiling {expected} (TASK={task}", r.stderr)
         r_tasks = run_env_block("A08", {"DPA_INDUCTOR_TILING_TASKS": "A08"})
         self.assertIn("Inductor tiling 1 (TASK=A08", r_tasks.stderr)
+        # BM1/DL1 truth: ${DPA_INDUCTOR_TILING_TASKS:-A01,G06} turns empty string back into A01,G06,
+        # so empty string does NOT disable tasks in auto mode; DPA_INDUCTOR_TILING=0 is the real off switch.
+        r_empty = run_env_block("A01", {"DPA_INDUCTOR_TILING_TASKS": ""})
+        self.assertEqual(r_empty.returncode, 0, r_empty.stderr)
+        self.assertIn("Inductor tiling 1 (TASK=A01 tasks=A01,G06", r_empty.stderr)
+        r_empty_a08 = run_env_block("A08", {"DPA_INDUCTOR_TILING_TASKS": ""})
+        self.assertIn("Inductor tiling 0 (TASK=A08 tasks=A01,G06", r_empty_a08.stderr)
         r_override = run_env_block("A01", {"DPA_INDUCTOR_TILING": "0"})
         self.assertIn("Inductor tiling 0 (TASK=A01", r_override.stderr)
         r_bad = run_env_block("A01", {"DPA_INDUCTOR_TILING": "sometimes"})

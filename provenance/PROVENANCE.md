@@ -32,7 +32,7 @@ Original source tree (`V` in this document): local read-only worktree `DPA` link
 
 The original `submission/manifest.sha256` is preserved verbatim at `provenance/submission-173827.manifest.sha256` (744 entries; its own SHA-256 is `78b456300aedb686185f50b7e9faca58633fd4ae37c14f58f39d3ee4b7ccde4e`).
 
-That manifest belongs to the **historical Wenyon submission bundle**, not to this GitHub repository. It also lists files deliberately **not** redistributed here: official `infer/md.sh`, official `train/opt/run_train_base.sh`, and all `application/` scientific artifacts (`frozen.pt2`, `model.ckpt.pt`, `.npz` trajectories, `prdf.csv`, `run_summary.json`, etc.), plus the bundle's internal `README.md`. Do **not** run `sha256sum -c` with it at this repository's root — entries for non-redistributed files are expected to be absent here. Use §4 to verify the code files that are shipped.
+That manifest belongs to the **historical Wenyon submission bundle**, not to this GitHub repository. It also lists files deliberately **not** redistributed here: official `infer/md.sh`, official `train/opt/run_train_base.sh`, and all `application/` scientific artifacts (`frozen.pt2`, `model.ckpt.pt`, `.npz` trajectories, `prdf.csv`, `run_summary.json`, etc.), plus the bundle's internal `README.md`. Do **not** run `sha256sum -c` with it at this repository's root — entries for non-redistributed files are expected to be absent here. Use §5 to verify the code files that are shipped.
 
 ## 3. What is shipped vs. excluded from `submission/`
 
@@ -41,7 +41,7 @@ Included byte-for-byte (686 files, SHA-256 identical to `V/submission/` and matc
 - `train/run_train.sh` (1 file, executable mode `0755` retained)
 - `train/opt/run_train_opt.sh` (1 file, executable mode `0755` retained)
 - `train/recipes/*.json` (7 recipe JSON files: active `A01.json`, `A08.json`, `G06.json` plus `A01_V1.json`–`A01_V4.json`)
-- `train/f6/` (16 self-authored `.py` modules + 3 bucket plan JSONs + `f6-plans/` with 3 top-level `*-observations.json` files, 3 payload subdirectories `A01-payloads`/`A08-payloads`/`G06-payloads` containing 19 per-payload signature `.json` files and 19 `.npz` plan arrays + `autotune_seed/` with 615 `.best_config` files and `manifest.json`)
+- `train/f6/` (16 `.py` modules: 14 self-authored plus `population_samples.py` and `preload_graphs.py` adapted from official same-named F6 overlay modules, see `NOTICE.md`; + 3 bucket plan JSONs + `f6-plans/` with 3 top-level `*-observations.json` files, 3 payload subdirectories `A01-payloads`/`A08-payloads`/`G06-payloads` containing 19 per-payload signature `.json` files and 19 `.npz` plan arrays + `autotune_seed/` with 615 `.best_config` files and `manifest.json`)
 - `infer/predict.sh` (1 file, executable mode `0755` retained)
 
 Excluded from `submission/` and from this repository:

@@ -1,4 +1,4 @@
-# Keep build context minimal and exclude non-redistributed official/local files.
+# Keep build context minimal, allow MIT license text, and exclude non-redistributed files.
 .git
 .gitignore
 .dockerignore
@@ -14,13 +14,26 @@ metadata
 provenance
 scripts
 tests
+tests/vendor
 image
+docs
+application
+runs
+tools
+train_opt
+train_opt_exp
+vendor
+dpa-mtt-s5000-400f6b3d
 *.md
 *.pdf
+*.zip
 requirements.txt
 Makefile
 LICENSE
-LICENSE-MIT
 LICENSE-CC-BY-4.0
+presubmit-gate
+submit-with-gate
+playground-arm.zip
+agent_trace.jsonl
 train/opt/run_train_base.sh
 infer/md.sh

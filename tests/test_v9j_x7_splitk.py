@@ -256,7 +256,10 @@ class X7WrapperHardeningTest(unittest.TestCase):
         end = src.index("# --- F6 payload setup")
         block = src[start:end]
         for bad in ("abc", "-1", "1.5"):
-            env = dict(os.environ)
+            env = {k: v for k, v in os.environ.items() if k not in (
+                "DPA_TRAIN_SYNC_ELIM", "DPA_TRAIN_FIXED_BUILD", "TORCH_ALLOW_TF32_MUBLAS_OVERRIDE",
+                "TF32_OVERRIDE_ENABLE", "NVIDIA_TF32_OVERRIDE", "TORCH_USE_MUSA_DOUBLE_CAST",
+                "DP_ACT_INFER", "H1B_FAST_GUARD")}
             env["DPA_TRAIN_F6"] = "1"
             env["X7_SPLIT_S"] = bad
             proc = subprocess.run(
@@ -266,7 +269,10 @@ class X7WrapperHardeningTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
             self.assertIn("X7_SPLIT_S must be a non-negative integer", proc.stderr)
         for good in ("0", "8", "16", "32"):
-            env = dict(os.environ)
+            env = {k: v for k, v in os.environ.items() if k not in (
+                "DPA_TRAIN_SYNC_ELIM", "DPA_TRAIN_FIXED_BUILD", "TORCH_ALLOW_TF32_MUBLAS_OVERRIDE",
+                "TF32_OVERRIDE_ENABLE", "NVIDIA_TF32_OVERRIDE", "TORCH_USE_MUSA_DOUBLE_CAST",
+                "DP_ACT_INFER", "H1B_FAST_GUARD")}
             env["DPA_TRAIN_F6"] = "1"
             env["X7_SPLIT_S"] = good
             proc = subprocess.run(

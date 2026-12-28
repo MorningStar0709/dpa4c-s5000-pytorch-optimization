@@ -29,3 +29,18 @@ dist/
 # Official pristine scripts supplied locally by the user (never redistributed here)
 /train/opt/run_train_base.sh
 /infer/md.sh
+
+# Non-public local payload/run artifacts (never tracked in this repository)
+/application/
+/runs/
+/tools/
+/train_opt/
+/train_opt_exp/
+/tests/vendor/
+/docs/
+/vendor/
+/dpa-mtt-s5000-400f6b3d/
+/playground-arm.zip
+/agent_trace.jsonl
+/presubmit-gate
+/submit-with-gate

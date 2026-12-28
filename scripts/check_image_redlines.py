@@ -10,7 +10,11 @@ Contract checked on the Dockerfile:
   - every COPY uses plain relative non-glob sources that exist inside the build
     context (no dangling COPY, no `..` escape, no absolute host source, no
     `--from=` multi-stage flag) and no redistributed official base/md script;
-  - every COPY destination normalizes to a path under /opt/dpa-opt/.
+  - every COPY destination normalizes to a path under /opt/dpa-opt/;
+  - fallback wrapper layout self-consistency (computed from COPY mappings using
+    the scripts' real relative-path formulas): when `run_train_opt.sh` is copied,
+    `F6_BUNDLE = dirname(wrapper)/../f6` must contain the copied `f6_inject.py`,
+    and `/opt/dpa-opt/LICENSE-MIT` must be present for license attribution.
 
 Usage:
   python3 scripts/check_image_redlines.py [DOCKERFILE] [--context DIR]
@@ -132,6 +136,7 @@ def check_dockerfile(dockerfile: Path, context: Path) -> list[dict]:
             })
 
     ctx_root = context.resolve()
+    mapped_image_files: dict[str, str] = {}  # image absolute file path -> context rel path
     for ln, ins, args in instructions:
         if ins not in ALLOWED_INSTRUCTIONS:
             findings.append({
@@ -224,8 +229,56 @@ def check_dockerfile(dockerfile: Path, context: Path) -> list[dict]:
                     if child.is_file():
                         rel_child = child.relative_to(context).as_posix()
                         _check_copy_source_file(child, rel_child, findings)
+                        inner_rel = child.relative_to(src_path).as_posix()
+                        mapped_image_files[posixpath.join(dst_norm, inner_rel)] = rel_child
             else:
                 _check_copy_source_file(src_path, src, findings)
+                img_file = (
+                    posixpath.join(dst_norm, posixpath.basename(src.rstrip("/")))
+                    if dst.endswith("/")
+                    else dst_norm
+                )
+                mapped_image_files[img_file] = (src_path.relative_to(context).as_posix())
+
+    # Bundle relative-path formula checks (pure path arithmetic, no docker/bash):
+    # run_train_opt.sh line 115: F6_BUNDLE="$SCRIPT_DIR/../f6"
+    for w_img in sorted(p for p in mapped_image_files if posixpath.basename(p) == "run_train_opt.sh"):
+        script_dir = posixpath.dirname(w_img)
+        f6_bundle = posixpath.normpath(posixpath.join(script_dir, "..", "f6"))
+        f6_probe = posixpath.join(f6_bundle, "f6_inject.py")
+        if f6_probe not in mapped_image_files:
+            findings.append({
+                "code": "f6-bundle-path-mismatch",
+                "message": (
+                    f"wrapper at {w_img} resolves F6_BUNDLE to {f6_bundle} ($SCRIPT_DIR/../f6), "
+                    f"but no COPY lands f6_inject.py at {f6_probe}"
+                ),
+            })
+        if "/opt/dpa-opt/LICENSE-MIT" not in mapped_image_files:
+            findings.append({
+                "code": "license-mit-missing",
+                "message": "fallback F6 payload scripts require MIT license text COPY'd to /opt/dpa-opt/LICENSE-MIT",
+            })
+
+    # run_train.sh delegation check when run_train.sh and wrapper share an image tree:
+    # run_train.sh line 70 checks "${_entry_dir}/opt/run_train_opt.sh" before fallback.
+    for entry_img in sorted(p for p in mapped_image_files if posixpath.basename(p) == "run_train.sh"):
+        entry_dir = posixpath.dirname(entry_img)
+        expected_opt = posixpath.join(entry_dir, "opt", "run_train_opt.sh")
+        # Only enforce sibling-opt layout when wrapper is also inside this tree (or misplaced under entry_dir).
+        sibling_or_misplaced = [
+            w for w in mapped_image_files
+            if posixpath.basename(w) == "run_train_opt.sh"
+            and (w.startswith(entry_dir + "/") or posixpath.dirname(w) == entry_dir)
+        ]
+        if sibling_or_misplaced and expected_opt not in mapped_image_files:
+            findings.append({
+                "code": "entry-wrapper-delegation-mismatch",
+                "message": (
+                    f"run_train.sh at {entry_img} prefers {expected_opt} via ${{_entry_dir}}/opt/run_train_opt.sh, "
+                    "which is not where its wrapper COPY lands"
+                ),
+            })
 
     return findings
 
