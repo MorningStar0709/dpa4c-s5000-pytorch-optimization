@@ -45,7 +45,7 @@
 | `number_audit.md` | 可读的数字对账规则、图表映射与机器可核对的 JSON manifest。 |
 | `scripts/` | `audit_numbers.py`、`check_public_safety.py`、`check_image_redlines.py`、`build_code_package.py`（代码 Software ZIP）与 `build_zenodo_package.py`（报告源码 zip）。 |
 | `tests/` | 标准库 `unittest` 测试，以及 `tests/stubs/` 下自写的最小 stub。不 vendored 任何官方源文件。 |
-| `metadata/` | `zenodo-metadata.json`（报告记录元数据）、`software-zenodo-metadata.json`（代码 Software 草稿元数据）与 `metadata/README.md`。 |
+| `metadata/` | `zenodo-metadata.json`（报告记录元数据）、`software-zenodo-metadata.json`（代码 Software 记录元数据）与 `metadata/README.md`。 |
 | `Makefile`、`requirements.txt` | 构建/测试/审计/打包目标，以及 `matplotlib>=3.7` 依赖（`scripts/audit_numbers.py` 与 `tests/test_audit_numbers.py` 会加载绘图脚本，因此运行它们和重新生成图都需要）。 |
 | `LICENSE`、`LICENSE-MIT`、`LICENSE-CC-BY-4.0`、`NOTICE.md`、`.gitignore`、`.dockerignore` | 双许可声明与许可证正文、来源归属声明，以及本地官方文件的忽略规则。 |
 
