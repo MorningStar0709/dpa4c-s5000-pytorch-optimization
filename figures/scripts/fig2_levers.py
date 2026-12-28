@@ -130,7 +130,7 @@ def make_figure(data_dir: Path, out_dir: Path) -> None:
         Line2D([0], [0], marker="h", color="none", markerfacecolor=OI_BLUISH_GREEN, markeredgecolor=OI_BLUISH_GREEN, markersize=6, label="L6 loss"),
         Line2D([0], [0], marker="P", color="none", markerfacecolor=OI_PURPLE, markeredgecolor=OI_PURPLE, markersize=6, label="X7 split-K"),
         Line2D([0], [0], marker="^", color="none", markerfacecolor=OI_SKY_BLUE, markeredgecolor=OI_SKY_BLUE, markersize=6, label="L7/L8 compiler"),
-        Line2D([0], [0], marker="^", color="none", markerfacecolor=OI_VERMILLION, markeredgecolor=OI_VERMILLION, markersize=6, label="Gate OFF (<1.03)"),
+        Line2D([0], [0], marker="^", color="none", markerfacecolor=OI_VERMILLION, markeredgecolor=OI_VERMILLION, markersize=6, label="Gate OFF (fails 1.03 gate)"),
     ]
     fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.52, 0.004), ncol=4,
                frameon=False, columnspacing=1.0, handletextpad=0.35, labelspacing=0.3, fontsize=8.0)

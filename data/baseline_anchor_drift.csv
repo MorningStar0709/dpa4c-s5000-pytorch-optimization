@@ -1,3 +1,3 @@
 task,nodes_count,field_paired_ratios,field_paired_ratio_mean,field_paired_range_pct,shadow_ratio,shadow_vs_field_diff_pct,field_baseline_ms,shadow_calib_constant_ms,baseline_anchor_diff_pct,field_cand_ms,shadow_cand_ms,cand_diff_pct,evidence_tier,source_label
-A08,2,8.2703 / 8.3908,8.3305,1.45,9.0011,-7.45,35.0633,39.215,-10.59,4.2092,4.3567,-3.39,primary_archived_report,runs/speed/paired-variance-20261218-completion/report.md
-G06,3,5.6636 / 5.6185 / 5.6271,5.6364,0.8,6.1435,-8.25,36.9933,40.24,-8.07,6.5633,6.55,0.2,primary_archived_report,runs/speed/paired-variance-g06-20261218-r2/report.md
+A08,2,8.2703 / 8.3908,8.3305,1.45,9.0011,-7.45,35.0633,39.215,-10.59,4.2092,4.3567,-3.39,primary_archived_report,
+G06,3,5.6636 / 5.6185 / 5.6271,5.6364,0.8,6.1435,-8.25,36.9933,40.24,-8.07,6.5633,6.55,0.2,primary_archived_report,

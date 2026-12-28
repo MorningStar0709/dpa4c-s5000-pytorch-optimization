@@ -1,6 +1,6 @@
 kernel,double_MBps,float_MBps,double_GBps,float_GBps,evidence_tier,source_label
-Copy,1265040,950513,1265.04,950.513,primary_archived_report,docs/reports/research-exp-r5-ceiling-2026-12-21.md (Section 1.1)
-Mul,1243270,1003080,1243.27,1003.08,primary_archived_report,docs/reports/research-exp-r5-ceiling-2026-12-21.md (Section 1.1)
-Add,1348150,1249890,1348.15,1249.89,primary_archived_report,docs/reports/research-exp-r5-ceiling-2026-12-21.md (Section 1.1)
-Triad,1366960,1259670,1366.96,1259.67,primary_archived_report,docs/reports/research-exp-r5-ceiling-2026-12-21.md (Section 1.1)
-Dot,1062270,781287,1062.27,781.287,primary_archived_report,docs/reports/research-exp-r5-ceiling-2026-12-21.md (Section 1.1)
+Copy,1265040,950513,1265.04,950.513,primary_archived_report,
+Mul,1243270,1003080,1243.27,1003.08,primary_archived_report,
+Add,1348150,1249890,1348.15,1249.89,primary_archived_report,
+Triad,1366960,1259670,1366.96,1259.67,primary_archived_report,
+Dot,1062270,781287,1062.27,781.287,primary_archived_report,

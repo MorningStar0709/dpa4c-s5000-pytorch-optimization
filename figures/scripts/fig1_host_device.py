@@ -52,10 +52,12 @@ def make_figure(data_dir: Path, out_dir: Path) -> None:
     fig, ax = plt.subplots(figsize=(6.3, 3.2))
     n = len(pairs)
     y_positions = list(range(n))[::-1]
-    dy = 0.17
+    dy = 0.28
+    # GPU eager A sits on the row center; replay B is dodged one sub-row below it.
+    gpu_dy_b = 0.30
 
     # Shaded band for cross-run S-tier replay GPU window (0.803-0.876 ms).
-    ax.axvspan(0.803, 0.876, color="#0072B2", alpha=0.08, zorder=0)
+    ax.axvspan(0.803, 0.876, color="#0072B2", alpha=0.15, zorder=0)
 
     for y, p in zip(y_positions, pairs):
         # Host dumbbell above row center (solid blue arrow-like line with direction markers)
@@ -63,11 +65,14 @@ def make_figure(data_dir: Path, out_dir: Path) -> None:
         ax.scatter([p["a_host_ms"]], [y + dy], marker="o", s=26, facecolor="white", edgecolor=OI_BLUE, linewidth=1.2, zorder=3)
         ax.scatter([p["b_host_ms"]], [y + dy], marker="o", s=26, facecolor=OI_BLUE, edgecolor=OI_BLUE, linewidth=1.2, zorder=4)
 
-        # GPU event window dumbbell below row center: open square (A) -> filled diamond (B)
-        # Distinct shapes remain separable even when values differ by only a few percent.
-        ax.plot([p["a_gpu_ms"], p["b_gpu_ms"]], [y - dy, y - dy], color=OI_VERMILLION, lw=1.3, ls="--", zorder=2)
-        ax.scatter([p["a_gpu_ms"]], [y - dy], marker="s", s=26, facecolor="white", edgecolor=OI_VERMILLION, linewidth=1.2, zorder=3)
-        ax.scatter([p["b_gpu_ms"]], [y - dy], marker="D", s=26, facecolor=OI_VERMILLION, edgecolor="white", linewidth=0.7, zorder=5)
+        # GPU event window dumbbell below row center: open square (A) -> filled diamond (B).
+        # A and B are dodged onto two sub-rows and joined by a stepped connector, so the two
+        # shapes stay separately readable when their values differ by only a few percent;
+        # x values are unchanged. Markers are 14 pt^2 to keep the dodged pair inside the row band.
+        ax.plot([p["a_gpu_ms"], p["b_gpu_ms"], p["b_gpu_ms"]], [y, y, y - gpu_dy_b],
+                color=OI_VERMILLION, lw=1.3, ls="--", zorder=2)
+        ax.scatter([p["a_gpu_ms"]], [y], marker="s", s=14, facecolor="white", edgecolor=OI_VERMILLION, linewidth=1.2, zorder=3)
+        ax.scatter([p["b_gpu_ms"]], [y - gpu_dy_b], marker="D", s=14, facecolor=OI_VERMILLION, edgecolor="white", linewidth=0.7, zorder=5)
 
     ax.set_xscale("log")
     ax.set_xlim(0.011, 22.0)
@@ -85,14 +90,14 @@ def make_figure(data_dir: Path, out_dir: Path) -> None:
     handles = [
         Line2D([0], [0], marker="o", color=OI_BLUE, lw=1.4, markerfacecolor="white", markeredgecolor=OI_BLUE, markersize=5.0, label="Host eager A"),
         Line2D([0], [0], marker="o", color=OI_BLUE, lw=1.4, markerfacecolor=OI_BLUE, markersize=5.0, label="Host replay B"),
-        Line2D([0], [0], marker="s", color=OI_VERMILLION, lw=1.3, ls="--", markerfacecolor="white", markeredgecolor=OI_VERMILLION, markersize=5.0, label="GPU eager A"),
-        Line2D([0], [0], marker="D", color="none", markerfacecolor=OI_VERMILLION, markeredgecolor=OI_VERMILLION, markersize=5.0, label="GPU replay B"),
-        Patch(facecolor="#0072B2", alpha=0.10, edgecolor="none", label="Band 0.803-0.876"),
+        Line2D([0], [0], marker="s", color=OI_VERMILLION, lw=1.3, ls="--", markerfacecolor="white", markeredgecolor=OI_VERMILLION, markersize=3.8, label="GPU eager A"),
+        Line2D([0], [0], marker="D", color="none", markerfacecolor=OI_VERMILLION, markeredgecolor=OI_VERMILLION, markersize=3.8, label="GPU replay B"),
+        Patch(facecolor="#0072B2", alpha=0.35, edgecolor=OI_BLUE, linewidth=0.5, label="Band 0.803-0.876"),
     ]
     fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.008), ncol=5,
                frameon=False, columnspacing=0.9, handletextpad=0.3, fontsize=8.0)
 
-    fig.subplots_adjust(left=0.30, right=0.985, top=0.985, bottom=0.26)
+    fig.subplots_adjust(left=0.30, right=0.985, top=0.985, bottom=0.21)
     save_outputs(fig, Path(out_dir), "fig1_host_device_capture", "fig1")
 
 

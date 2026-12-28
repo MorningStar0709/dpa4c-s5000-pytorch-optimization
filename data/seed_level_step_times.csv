@@ -1,13 +1,13 @@
 experiment,arm,arm_description,task,recipe_batch,seed,window,block_steps,n_blocks,window_mean_ms,e_rmse,f_rmse,evidence_tier,source_label
-g06_pool_seed_noise,pool_plus_x7,v9m G06 stack: pool + X7 split-K S=32,G06,4,42,"(6000,12000]",100,60,6.675,0.09106679,0.07669295,primary_archived_report,runs/speed/g06-pool-seed-noise/report.md
-g06_pool_seed_noise,f6_only_base,"v9b G06 original F6 arm: no pool, no X7",G06,4,42,"(6000,12000]",100,60,24.7083,0.09107153,0.07669298,primary_archived_report,runs/speed/g06-pool-seed-noise/report.md
-g06_pool_seed_noise,pool_plus_x7,v9m G06 stack: pool + X7 split-K S=32,G06,4,43,"(6000,12000]",100,60,6.6483,0.1029206,0.0766591,primary_archived_report,runs/speed/g06-pool-seed-noise/report.md
-g06_pool_seed_noise,f6_only_base,"v9b G06 original F6 arm: no pool, no X7",G06,4,43,"(6000,12000]",100,60,24.6533,0.1029191,0.07665908,primary_archived_report,runs/speed/g06-pool-seed-noise/report.md
-g06_pool_seed_noise,pool_plus_x7,v9m G06 stack: pool + X7 split-K S=32,G06,4,44,"(6000,12000]",100,60,6.6417,0.09378697,0.07658475,primary_archived_report,runs/speed/g06-pool-seed-noise/report.md
-g06_pool_seed_noise,f6_only_base,"v9b G06 original F6 arm: no pool, no X7",G06,4,44,"(6000,12000]",100,60,24.3567,0.09378894,0.07658475,primary_archived_report,runs/speed/g06-pool-seed-noise/report.md
-a01_x7_seed_noise,pool_plus_x7,v9m A01 stack: pool + X7 split-K S=32,A01,1,42,"(6000,12000]",100,60,6.4133,0.4792969,0.1733326,primary_archived_report,runs/speed/a01-x7-seed-noise/report.md
-a01_x7_seed_noise,pool_no_x7,v9i A01 stack: pool without X7,A01,1,42,"(6000,12000]",100,60,8.795,0.4792964,0.1733324,primary_archived_report,runs/speed/a01-x7-seed-noise/report.md
-a01_x7_seed_noise,pool_plus_x7,v9m A01 stack: pool + X7 split-K S=32,A01,1,43,"(6000,12000]",100,60,6.4317,0.4938221,0.1763582,primary_archived_report,runs/speed/a01-x7-seed-noise/report.md
-a01_x7_seed_noise,pool_no_x7,v9i A01 stack: pool without X7,A01,1,43,"(6000,12000]",100,60,8.785,0.4938262,0.1763582,primary_archived_report,runs/speed/a01-x7-seed-noise/report.md
-a01_x7_seed_noise,pool_plus_x7,v9m A01 stack: pool + X7 split-K S=32,A01,1,44,"(6000,12000]",100,60,6.4167,0.5640508,0.1757117,primary_archived_report,runs/speed/a01-x7-seed-noise/report.md
-a01_x7_seed_noise,pool_no_x7,v9i A01 stack: pool without X7,A01,1,44,"(6000,12000]",100,60,8.7933,0.5640583,0.1757119,primary_archived_report,runs/speed/a01-x7-seed-noise/report.md
+g06_pool_seed_noise,pool_plus_x7,v9m G06 stack: pool + X7 split-K S=32,G06,4,42,"(6000,12000]",100,60,6.675,0.09106679,0.07669295,primary_archived_report,
+g06_pool_seed_noise,f6_only_base,"v9b G06 original F6 arm: no pool, no X7",G06,4,42,"(6000,12000]",100,60,24.7083,0.09107153,0.07669298,primary_archived_report,
+g06_pool_seed_noise,pool_plus_x7,v9m G06 stack: pool + X7 split-K S=32,G06,4,43,"(6000,12000]",100,60,6.6483,0.1029206,0.0766591,primary_archived_report,
+g06_pool_seed_noise,f6_only_base,"v9b G06 original F6 arm: no pool, no X7",G06,4,43,"(6000,12000]",100,60,24.6533,0.1029191,0.07665908,primary_archived_report,
+g06_pool_seed_noise,pool_plus_x7,v9m G06 stack: pool + X7 split-K S=32,G06,4,44,"(6000,12000]",100,60,6.6417,0.09378697,0.07658475,primary_archived_report,
+g06_pool_seed_noise,f6_only_base,"v9b G06 original F6 arm: no pool, no X7",G06,4,44,"(6000,12000]",100,60,24.3567,0.09378894,0.07658475,primary_archived_report,
+a01_x7_seed_noise,pool_plus_x7,v9m A01 stack: pool + X7 split-K S=32,A01,1,42,"(6000,12000]",100,60,6.4133,0.4792969,0.1733326,primary_archived_report,
+a01_x7_seed_noise,pool_no_x7,v9i A01 stack: pool without X7,A01,1,42,"(6000,12000]",100,60,8.795,0.4792964,0.1733324,primary_archived_report,
+a01_x7_seed_noise,pool_plus_x7,v9m A01 stack: pool + X7 split-K S=32,A01,1,43,"(6000,12000]",100,60,6.4317,0.4938221,0.1763582,primary_archived_report,
+a01_x7_seed_noise,pool_no_x7,v9i A01 stack: pool without X7,A01,1,43,"(6000,12000]",100,60,8.785,0.4938262,0.1763582,primary_archived_report,
+a01_x7_seed_noise,pool_plus_x7,v9m A01 stack: pool + X7 split-K S=32,A01,1,44,"(6000,12000]",100,60,6.4167,0.5640508,0.1757117,primary_archived_report,
+a01_x7_seed_noise,pool_no_x7,v9i A01 stack: pool without X7,A01,1,44,"(6000,12000]",100,60,8.7933,0.5640583,0.1757119,primary_archived_report,

@@ -76,7 +76,7 @@ Two different levels of reproducibility are separated strictly throughout this r
 
 ## Code and data availability
 
-All LaTeX and TikZ sources, figure-generation scripts, curated CSV datasets, provenance documentation, and audit/test scripts for this work are provided in **the accompanying source archive of this Zenodo record** (`DPA4C_S5000_PyTorch_Source.zip`). The compiled report PDF is provided alongside it in the same Zenodo record (`Zhang_DPA4C_S5000_PyTorch_Report.pdf`).
+All LaTeX and TikZ sources, figure-generation scripts, curated CSV datasets, provenance documentation, and audit/test scripts for this work are provided in **the accompanying source archive of this Zenodo record** (`DPA4C_S5000_PyTorch_Source.zip`) and in this repository. The compiled report PDF is provided alongside it in the same Zenodo record (`Zhang_DPA4C_S5000_PyTorch_Report.pdf`).
 
 External materials referenced (not redistributed here):
 
