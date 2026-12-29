@@ -252,6 +252,16 @@ class ReadmePolicyTests(unittest.TestCase):
             self.assertIsNone(re.search(r"\bBL[123]\b|Low #\d", text), name)
             self.assertNotIn("10.5281/zenodo.25715517", text, name)
             self.assertNotIn("10.5281/zenodo.25711199", text, name)
+            body_lines = []
+            in_fence = False
+            for line in text.splitlines():
+                if line.strip().startswith("```"):
+                    in_fence = not in_fence
+                    continue
+                if not in_fence:
+                    body_lines.append(line)
+            body_outside_fences = "\n".join(body_lines)
+            self.assertNotIn("`https://", body_outside_fences, name)
 
     def test_readmes_are_concise(self):
         for name in ("README.md", "README.zh.md"):
@@ -275,6 +285,16 @@ class ReadmePolicyTests(unittest.TestCase):
                 "report.pdf",
             ):
                 self.assertIn(ident, doc, ident)
+            for doi in (
+                "10.5281/zenodo.25712439",
+                "10.5281/zenodo.25740647",
+                "10.5281/zenodo.25711200",
+            ):
+                self.assertIn(f"[{doi}](https://doi.org/{doi})", doc)
+            self.assertIn(
+                "[github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization](https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization)",
+                doc,
+            )
 
         # The wrapper module presence list is extracted from run_train_opt.sh; if a
         # README states its length, that number must match the real list length.

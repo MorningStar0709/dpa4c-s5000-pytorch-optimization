@@ -93,9 +93,9 @@ On an NVIDIA CUDA GPU (verified locally on RTX 5090 Laptop, torch 2.14.1+cu130, 
 
 | Resource | Identifier / URL |
 |---|---|
-| Public GitHub repository | `https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization` |
-| Code DOI (latest release) | `10.5281/zenodo.25712439` (`https://doi.org/10.5281/zenodo.25712439`) |
-| Report DOI | `10.5281/zenodo.25711200` (`https://doi.org/10.5281/zenodo.25711200`) |
-| Upstream comparison repo (not vendored) | `https://github.com/lhhhappy/dpa4c-mtt-s5000` at `541300ba2c5e0a70440645a3cd112e92dfea7ee0` (MIT) |
+| Public GitHub repository | [github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization](https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization) |
+| Code DOI (latest release) | [10.5281/zenodo.25712439](https://doi.org/10.5281/zenodo.25712439) |
+| Report DOI | [10.5281/zenodo.25711200](https://doi.org/10.5281/zenodo.25711200) |
+| Upstream comparison repo (not vendored) | [github.com/lhhhappy/dpa4c-mtt-s5000](https://github.com/lhhhappy/dpa4c-mtt-s5000) at commit [541300ba](https://github.com/lhhhappy/dpa4c-mtt-s5000/tree/541300ba2c5e0a70440645a3cd112e92dfea7ee0) (MIT) |
 
-Suggested citation: *DPA4C on MTT S5000 PyTorch Optimization: v9af Implementation Code (Attempt 173827)* (2026-12-29), Zenodo, version DOI `10.5281/zenodo.25740647`; report *Optimizing DPA4C on MTT S5000 within PyTorch/torch_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling* (2026), report DOI `10.5281/zenodo.25711200`.
+Suggested citation: *DPA4C on MTT S5000 PyTorch Optimization: v9af Implementation Code (Attempt 173827)* (2026-12-29), Zenodo, version DOI [10.5281/zenodo.25740647](https://doi.org/10.5281/zenodo.25740647); report *Optimizing DPA4C on MTT S5000 within PyTorch/torch_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling* (2026), report DOI [10.5281/zenodo.25711200](https://doi.org/10.5281/zenodo.25711200).
