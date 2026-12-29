@@ -310,10 +310,12 @@ class ReadmeAblationTableTests(unittest.TestCase):
     """Check that README ablation rows match data/lever_effects.csv (stdlib only)."""
 
     def test_readme_ablation_rows_match_lever_effects_csv(self):
-        csv_path = ROOT / "data" / "lever_effects.csv"
-        if not csv_path.is_file():
+        data_dir = ROOT / "data"
+        if not data_dir.is_dir():
             # data/ is not shipped in the standalone code Software ZIP.
             return
+        csv_path = data_dir / "lever_effects.csv"
+        self.assertTrue(csv_path.is_file(), f"missing {csv_path} in full checkout")
         with csv_path.open(newline="", encoding="utf-8") as fh:
             rows = {r["row_id"]: r for r in csv.DictReader(fh)}
 

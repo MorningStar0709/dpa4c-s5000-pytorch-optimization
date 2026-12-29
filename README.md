@@ -16,7 +16,7 @@ Official A-board result: `S_train = 8.4757`, `S_infer = 0.9964` (near parity; in
 - **Baseline:** official locked baseline image `registry.dp.tech/dptech/dp/native/prod-4666715/4591218/dpa4-s5000-baseline:t4-r4-20261208` (with official F6 overlay `/opt/dpa4-delivery/f6/overlay.tar.gz`, SHA-256 `8ecbaf9b…`); Run2/Run3 use the official read-only baseline script, not `run_train.sh`.
 - **Same recipe both sides:** Run2/Run3 run the contestant's submitted recipe on the baseline image, so official `S_train = 8.4757` measures the **combined effect of the training stack and recipe** versus the baseline image running that same recipe. Single-lever isolation is in the ablation rows below, [report.pdf](report.pdf) §4, and `data/lever_effects.csv`.
 - **Pairing/window:** Run1/Run4 candidate, Run2/Run3 baseline; bidirectional AB/BA pairs; standard recipes use 6000 warmup steps and the `(6000, 12000]` wall-clock window. Compilation and graph capture count toward the hard time gates but not the timed window.
-- **Precision:** same unmodified-structure DPA4C Nano model (6 Å cutoff, 118-element type map), full-parameter forward/backward, TF32 off and double-cast off; official hidden-set E/F RMSE gates apply, while the `ratio <= 1.01` band is the project's internal fidelity criterion.
+- **Precision:** same unmodified-structure DPA4C Nano model (6 Å cutoff, 118-element type map), full-parameter forward/backward, TF32 off and double-cast off; official timing and precision gates apply (RMSE is the official error metric, and Run1 runs all N steps for hidden-set model testing), while `ratio <= 1.01` is the project's internal fidelity band.
 - **Constants vs variance:** starter calibration constants are 43.709 / 39.215 / 40.24 ms (A01/A08/G06; `data/official_scores.csv`), while measured baseline anchors differ (A08 `-10.59%`, G06 `-8.07%`; `data/baseline_anchor_drift.csv`). Details and round variance are in [report.pdf](report.pdf) §2–§3.
 
 ## Representative ablation (primary rows)
@@ -84,7 +84,7 @@ On an NVIDIA CUDA GPU (verified locally on RTX 5090 Laptop, torch 2.14.1+cu130, 
 | `image/` | `Dockerfile` COPY-only fallback layer and `image/README.md`. |
 | `scripts/` | `audit_numbers.py`, `check_public_safety.py`, `check_image_redlines.py`, `build_code_package.py`, `build_zenodo_package.py`. |
 | `tests/` | Standard-library `unittest` suites and self-written stubs; CI workflow at `.github/workflows/ci.yml`. |
-| `data/` | 28 curated CSVs (official scores, lever effects, payload matrix, baseline drift, provenance notes) + `data/provenance.md`. |
+| `data/` | 28 curated CSVs (official scores, lever effects, payload matrix, baseline drift, etc.) + `data/provenance.md`. |
 | `report/`, `report.pdf` | LaTeX sources (`report/sections/01`–`10`) and compiled technical report: protocol §2, results §3, levers §4, host–device §5, negative results §6, hardware §7, upstream comparison §8. |
 | `provenance/`, `metadata/` | SHA-256 ledgers and Zenodo metadata JSONs. |
 | `LICENSE*`, `NOTICE.md`, `Makefile`, `requirements.txt` | Dual-license declaration and texts, notices, test/audit/package targets, `matplotlib>=3.7` offline dependency. |

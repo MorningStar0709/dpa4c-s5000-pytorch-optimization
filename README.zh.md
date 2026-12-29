@@ -16,7 +16,7 @@
 - **基线：** 官方锁定基线镜像 `registry.dp.tech/dptech/dp/native/prod-4666715/4591218/dpa4-s5000-baseline:t4-r4-20261208`（内置官方 F6 overlay `/opt/dpa4-delivery/f6/overlay.tar.gz`，SHA-256 `8ecbaf9b…`）；Run2/Run3 使用官方只读基线脚本，而不是 `run_train.sh`。
 - **两侧同一配方：** Run2/Run3 在基线镜像上运行选手提交的同一份 recipe，因此官方 `S_train = 8.4757` 衡量的是该 recipe 下选手训练栈相对基线镜像跑同 recipe 的**栈与配方合效应**。单杠杆隔离效应见下方代表行、[report.pdf](report.pdf) §4 与 `data/lever_effects.csv`。
 - **配对与窗口：** Run1/Run4 候选、Run2/Run3 基线，AB/BA 双向配对；标准配方 6000 步 warmup 后取 `(6000, 12000]` 窗口墙钟。编译与图捕获计入全长硬时间门，但不计入计时窗口。
-- **精度：** 同一份未改结构的 DPA4C Nano 模型（6 Å 截断、118 元素 type map），全参数前向反向，TF32 关闭且 double-cast 关闭；精度门为官方隐藏集 E/F RMSE，`ratio <= 1.01` 是项目内部保真判据。
+- **精度：** 同一份未改结构的 DPA4C Nano 模型（6 Å 截断、118 元素 type map），全参数前向反向，TF32 关闭且 double-cast 关闭；官方计时与精度硬门同时生效（误差指标为 RMSE，Run1 跑满 N 步用于隐藏集模型测试），`ratio <= 1.01` 是项目内部保真判据。
 - **标定常数与方差：** starter 标定常数为 A01/A08/G06 分别 43.709 / 39.215 / 40.24 ms（`data/official_scores.csv`），实测基线锚点有差异（A08 `-10.59%`、G06 `-8.07%`；`data/baseline_anchor_drift.csv`）；协议与轮次方差细节见 [report.pdf](report.pdf) §2–§3。
 
 ## 代表性 ablation（primary 行）
@@ -84,7 +84,7 @@ python3 -B examples/loss_fusion_minimal.py --cpu-reference # 纯 CPU 参考公�
 | `image/` | `Dockerfile` 纯 COPY 兜底层与 `image/README.md`。 |
 | `scripts/` | `audit_numbers.py`、`check_public_safety.py`、`check_image_redlines.py`、`build_code_package.py`、`build_zenodo_package.py`。 |
 | `tests/` | 标准库 `unittest` 套件与自写 stub；CI 工作流在 `.github/workflows/ci.yml`。 |
-| `data/` | 28 张整理后的 CSV（官方成绩、杠杆效应、payload 矩阵、基线漂移、溯源说明）与 `data/provenance.md`。 |
+| `data/` | 28 张整理后的 CSV（官方成绩、杠杆效应、payload 矩阵、基线漂移等）与 `data/provenance.md`。 |
 | `report/`、`report.pdf` | 报告 LaTeX 源码（`report/sections/01`–`10`）与编译后的技术报告：协议 §2、成绩 §3、杠杆 §4、主机–设备 §5、负结果 §6、硬件 §7、上游对照 §8。 |
 | `provenance/`、`metadata/` | SHA-256 台账与 Zenodo 元数据 JSON。 |
 | `LICENSE*`、`NOTICE.md`、`Makefile`、`requirements.txt` | 双许可声明与正文、来源声明、测试/审计/打包目标，以及离线依赖 `matplotlib>=3.7`。 |
