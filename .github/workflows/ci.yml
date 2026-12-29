@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Stdlib gate (no third-party packages)
+        run: |
+          python3 -B -m unittest tests.test_v9j_x7_splitk tests.test_v9l_x1_at tests.test_wrapper_and_switches tests.test_h1b_inject_and_capacity tests.test_h1b_fast_guard tests.test_h1b_frameid_a08 tests.test_compiler_and_loss_fusion tests.test_public_safety_extended tests.test_image_redlines tests.test_build_code_package tests.test_provenance_and_metadata
+          python3 -B scripts/check_public_safety.py
+          python3 -B scripts/check_image_redlines.py image/Dockerfile
+      - name: Install dependencies and CPU torch
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Full test suite, audit, and CPU reference example
+        run: |
+          python -B -m unittest discover -s tests -t .
+          python -B scripts/audit_numbers.py
+          python -B examples/loss_fusion_minimal.py --cpu-reference

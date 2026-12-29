@@ -16,16 +16,17 @@ Included content (repository-relative paths preserved inside TOP_DIR):
     tests/test_audit_numbers.py which requires data/ and report/, plus no
     __pycache__ or .pyc). Inside the unpacked code ZIP root,
     `python3 -B -m unittest discover -s tests -t .` passes on any CPU.
+  - examples/ (minimal runnable loss-fusion example)
   - scripts/ (public Python scripts)
   - provenance/ (PROVENANCE.md and the historical submission manifest)
   - metadata/ (Zenodo metadata JSON files and metadata/README.md)
   - root files: README.md, README.zh.md, LICENSE, LICENSE-MIT, LICENSE-CC-BY-4.0,
     NOTICE.md, Makefile
 
-Excluded: .git* metadata, data/, report/ LaTeX sources, report.pdf, number_audit.md,
-tests/test_audit_numbers.py (in the ZIP only; still required in source repo),
-application/, tools/, run_train_base.sh, md.sh, model checkpoints / .pt / .so /
-.mubin files. Report PDF (report.pdf, renamed to Zhang_DPA4C_S5000_PyTorch_Report.pdf
+Excluded: .git* metadata, .github/ (CI workflow is repository-only), data/,
+report/ LaTeX sources, report.pdf, number_audit.md, tests/test_audit_numbers.py
+(in the ZIP only; still required in source repo), application/, tools/,
+run_train_base.sh, md.sh, model checkpoints / .pt / .so / .mubin files. Report PDF (report.pdf, renamed to Zhang_DPA4C_S5000_PyTorch_Report.pdf
 on upload) is uploaded as a separate second file on the Zenodo Software record.
 Because data/ is excluded, audit_numbers.py cannot run from inside the standalone
 code ZIP; run it in a full git checkout or the report source archive.
@@ -51,12 +52,13 @@ TOP_DIR = "DPA4C_S5000_v9af_Code"
 ZIP_DATE_TIME = (2026, 12, 28, 0, 0, 0)
 MANIFEST_NAME = "SHA256SUMS"
 
-INCLUDE_DIRS = ("train", "infer", "image", "tests", "scripts", "provenance", "metadata")
+INCLUDE_DIRS = ("train", "infer", "image", "tests", "examples", "scripts", "provenance", "metadata")
 INCLUDE_SUFFIXES_BY_DIR = {
     "train": {".py", ".sh", ".json", ".npz", ".best_config"},
     "infer": {".sh"},
     "image": {".md"},  # plus exact Dockerfile below
     "tests": {".py", ".md"},
+    "examples": {".py"},
     "scripts": {".py"},
     "provenance": {".md", ".sha256"},
     "metadata": {".json", ".md"},

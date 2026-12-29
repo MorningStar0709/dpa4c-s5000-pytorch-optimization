@@ -139,6 +139,7 @@ class CodePackageTests(unittest.TestCase):
                 "scripts/build_code_package.py",
                 "provenance/PROVENANCE.md",
                 "provenance/submission-173827.manifest.sha256",
+                "examples/loss_fusion_minimal.py",
                 "README.md",
                 "README.zh.md",
                 "LICENSE",
@@ -164,6 +165,7 @@ class CodePackageTests(unittest.TestCase):
                 self.assertNotIn(r, ("train/opt/run_train_base.sh", "infer/md.sh"))
                 self.assertFalse(r.startswith("data/"), r)
                 self.assertFalse(r.startswith("report/"), r)
+                self.assertFalse(r.startswith(".github/"), r)
                 self.assertNotIn("number_audit.md", r)
                 self.assertFalse(any(part.startswith(".git") for part in r.split("/")), r)
                 self.assertNotIn("__pycache__", r)
@@ -222,7 +224,13 @@ class CodePackageTests(unittest.TestCase):
         )
         combined = r_tests.stdout + r_tests.stderr
         self.assertEqual(r_tests.returncode, 0, combined[-4000:])
-        self.assertIn("OK (skipped=1)", r_tests.stderr, combined[-2000:])
+        probe = subprocess.run(
+            [sys.executable, "-c", "import torch, triton; print(bool(torch.cuda.is_available()))"],
+            capture_output=True, text=True, timeout=120,
+        )
+        gpu_available = probe.returncode == 0 and probe.stdout.strip() == "True"
+        expected_skips = 1 if gpu_available else 2
+        self.assertIn(f"OK (skipped={expected_skips})", r_tests.stderr, combined[-2000:])
         m = re.search(r"Ran (\d+) tests", r_tests.stderr)
         self.assertIsNotNone(m, r_tests.stderr[-1000:])
         self.assertGreater(int(m.group(1)), 50, r_tests.stderr[-1000:])

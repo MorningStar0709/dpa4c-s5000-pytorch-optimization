@@ -25,6 +25,8 @@ Applies to:
 - `requirements.txt` — report plotting dependency list
 - `image/Dockerfile` — COPY-only fallback image build script
 - `scripts/` — public standard-library Python scripts (audit, safety, packaging, image redline checks)
+- `examples/` — minimal runnable loss-fusion example (`examples/loss_fusion_minimal.py`)
+- `.github/workflows/ci.yml` — GitHub Actions CPU verification workflow
 - `figures/scripts/` — figure generation Python scripts and their requirements list
 - `tests/` — standard-library unit tests and self-authored test stubs under tests/stubs/
 - `train/run_train.sh` — bundle training entry script (derived from official starter; see NOTICE.md)

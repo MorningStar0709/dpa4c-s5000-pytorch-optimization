@@ -2,14 +2,39 @@
 
 from __future__ import annotations
 
+import csv
+import functools
 import hashlib
+import importlib.util
 import json
+import os
 import re
+import statistics
 import subprocess
+import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+@functools.lru_cache(maxsize=1)
+def _module_available(name: str) -> bool:
+    try:
+        return importlib.util.find_spec(name) is not None
+    except Exception:  # noqa: BLE001
+        return False
+
+
+@functools.lru_cache(maxsize=1)
+def _gpu_stack_available() -> bool:
+    if not (_module_available("torch") and _module_available("triton")):
+        return False
+    r = subprocess.run(
+        [sys.executable, "-c", "import torch; print(bool(torch.cuda.is_available()))"],
+        capture_output=True, text=True, timeout=120,
+    )
+    return r.returncode == 0 and r.stdout.strip() == "True"
 
 
 def repo_delivery_files() -> list[str]:
@@ -106,7 +131,7 @@ class ProvenanceAndLicenseTests(unittest.TestCase):
         pat_a = re.findall(r"^- `([^`]+)`", sec_a, re.M)
         pat_b = re.findall(r"^- `([^`]+)`", sec_b, re.M)
         self.assertTrue(pat_a and pat_b)
-        self.assertIn("README.zh.md", pat_b, "LICENSE Group B must list README.zh.md (Low #1)")
+        self.assertIn("README.zh.md", pat_b, "LICENSE Group B must list README.zh.md")
         self.assertIn("README.md", pat_b)
         self.assertIn("LICENSE", pat_b)
         self.assertIn("LICENSE-MIT", pat_a)
@@ -217,41 +242,53 @@ class ReadmePolicyTests(unittest.TestCase):
         self.assertEqual(readme_policy_issues(zh, "zh"), [])
         self.assertIsNotNone(CJK_RE.search(zh))
         heads = markdown_headings(zh)
-        self.assertGreaterEqual(len(heads), 20)
+        self.assertGreaterEqual(len(heads), 5)
         for line in heads:
             self.assertIsNotNone(CJK_RE.search(line), line)
+
+    def test_readmes_have_no_internal_review_codes_or_stale_doi(self):
+        for name in ("README.md", "README.zh.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r"\bBL[123]\b|Low #\d", text), name)
+            self.assertNotIn("10.5281/zenodo.25715517", text, name)
+
+    def test_readmes_are_concise(self):
+        for name in ("README.md", "README.zh.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            self.assertLessEqual(len(text.splitlines()), 200, name)
+            self.assertLessEqual(len(text.encode("utf-8")), 14_000, name)
 
     def test_both_readmes_carry_required_facts_and_entrypoints(self):
         en = (ROOT / "README.md").read_text(encoding="utf-8")
         zh = (ROOT / "README.zh.md").read_text(encoding="utf-8")
 
         for doc in (en, zh):
-            self.assertIn(
-                "[![Code DOI](https://img.shields.io/badge/code%20DOI-10.5281%2Fzenodo.25712439-blue)](https://doi.org/10.5281/zenodo.25712439)",
-                doc,
-            )
-            self.assertIn("https://img.shields.io/badge/report%20DOI-10.5281%2Fzenodo.25711200-blue", doc)
             for ident in (
                 "https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization",
                 "10.5281/zenodo.25712439",
-                "10.5281/zenodo.25715517",
+                "10.5281/zenodo.25740647",
                 "10.5281/zenodo.25711200",
-                "10.5281/zenodo.25711199",
-                "2.9060", "8.4757", "0.9964", "95.2102",
-                "report.pdf", "number_audit.md", "provenance/PROVENANCE.md",
-                "0ac0cefbe442f1dba475756d74a614f14b19be4dc301776bef4b1594753b474c",
-                "caa84ac84bd93c9f7dc4c22120ae31b60f85a4f06040a47c10e205d61de22219",
-                "541300ba2c5e0a70440645a3cd112e92dfea7ee0",
-                "0ac0cef", "train/run_train.sh", "train/opt/run_train_opt.sh",
-                "infer/predict.sh", "scripts/audit_numbers.py",
-                "python3 -B -m unittest discover -s tests -t .",
-                "DPA_TRAIN_BASE_SCRIPT", "DPA_TRAIN_F6", "DPA_X1_AT",
-                "X7_SPLIT_S", "DPA_LOSS_FUSION", "DPA_INDUCTOR_TILING", "H1B_FAST_GUARD",
-                "DPA_AUTOTUNE_SEED", "DPA_B1_POOL",
+                "8.4757", "0.9964", "2.9060", "95.2102",
+                "train/run_train.sh",
+                "examples/loss_fusion_minimal.py",
+                "report.pdf",
             ):
                 self.assertIn(ident, doc, ident)
 
-        # BL2 truth check: recursive JSON diff between A01.json and A01_V4.json is ONLY disp_freq.
+        # The wrapper module presence list is extracted from run_train_opt.sh; if a
+        # README states its length, that number must match the real list length.
+        wrapper_src = (ROOT / "train/opt/run_train_opt.sh").read_text(encoding="utf-8")
+        m_for = re.search(r"for _m in (.*?); do", wrapper_src, re.S)
+        self.assertIsNotNone(m_for)
+        mods = [tok for tok in m_for.group(1).split() if tok != "\\"]
+        self.assertEqual(len(mods), 29)
+        for doc in (en, zh):
+            m = re.search(r"(\d+)-module", doc) or re.search(r"(\d+)\s*(?:\u4e2a)?\u6a21\u5757", doc)
+            if m:
+                self.assertEqual(int(m.group(1)), len(mods), doc[:80])
+
+    def test_recipe_diff_between_a01_and_v4_is_only_disp_freq(self):
+        # Recursive JSON diff between A01.json and A01_V4.json is ONLY disp_freq.
         import json as _json
         a1 = _json.loads((ROOT / "train/recipes/A01.json").read_text(encoding="utf-8"))
         v4 = _json.loads((ROOT / "train/recipes/A01_V4.json").read_text(encoding="utf-8"))
@@ -267,23 +304,74 @@ class ReadmePolicyTests(unittest.TestCase):
             return out
 
         self.assertEqual(diff(a1, v4), [("training.disp_freq", 1000, 100)])
-        for doc in (en, zh):
-            self.assertIn("training.disp_freq", doc)
-            self.assertIn("DPA_TRAIN_SYNC_ELIM", doc)
-            self.assertIn("81\u201387", doc)
-            self.assertIn("run_train_opt.sh", doc)
 
-        # BL3: wrapper for _m existence-check module list extracted from run_train_opt.sh (29 names).
-        wrapper_src = (ROOT / "train/opt/run_train_opt.sh").read_text(encoding="utf-8")
-        m_for = re.search(r"for _m in (.*?); do", wrapper_src, re.S)
-        self.assertIsNotNone(m_for)
-        mods = [tok for tok in m_for.group(1).split() if tok != "\\"]
-        self.assertEqual(len(mods), 29)
-        for doc in (en, zh):
-            for mod in mods:
-                self.assertIn(mod, doc, f"README missing exact for _m module {mod}")
-            for absent_mod in ("graph_preload_cache", "fast_guard", "metadata_census"):
-                self.assertIn(absent_mod, doc)
+
+class ReadmeAblationTableTests(unittest.TestCase):
+    """Check that README ablation rows match data/lever_effects.csv (stdlib only)."""
+
+    def test_readme_ablation_rows_match_lever_effects_csv(self):
+        csv_path = ROOT / "data" / "lever_effects.csv"
+        if not csv_path.is_file():
+            # data/ is not shipped in the standalone code Software ZIP.
+            return
+        with csv_path.open(newline="", encoding="utf-8") as fh:
+            rows = {r["row_id"]: r for r in csv.DictReader(fh)}
+
+        for name in ("README.md", "README.zh.md"):
+            text = (ROOT / name).read_text(encoding="utf-8")
+            found = set()
+            for line in text.splitlines():
+                if not line.startswith("|"):
+                    continue
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                if not cells:
+                    continue
+                rid = cells[0].strip("`")
+                if rid not in rows:
+                    continue
+                r = rows[rid]
+                self.assertEqual(r["evidence_tier"], "primary", (name, rid))
+                self.assertGreaterEqual(len(cells), 8, (name, rid, line))
+                self.assertEqual(cells[3], f"{float(r['base_ms']):.4f}", (name, rid))
+                self.assertEqual(cells[4], f"{float(r['opt_ms']):.4f}", (name, rid))
+                self.assertEqual(cells[5], f"{float(r['speedup']):.3f}", (name, rid))
+                seeds = [r["per_seed_1"], r["per_seed_2"], r["per_seed_3"]]
+                expected_sd = (
+                    f"{statistics.stdev(float(x) for x in seeds):.4f}" if all(seeds) else "\u2014"
+                )
+                self.assertEqual(cells[6], expected_sd, (name, rid))
+                found.add(rid)
+            self.assertGreaterEqual(len(found), 1, name)
+
+
+class ExampleScriptTests(unittest.TestCase):
+    def test_cpu_reference_exit_contract(self):
+        script = ROOT / "examples" / "loss_fusion_minimal.py"
+        self.assertTrue(script.is_file())
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        r = subprocess.run(
+            [sys.executable, "-B", str(script), "--cpu-reference"],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=180,
+        )
+        if _module_available("torch"):
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertIn("CPU reference-only self-check (Triton GPU kernel NOT executed)", r.stdout)
+            self.assertIn("PASS", r.stdout)
+        else:
+            self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+            self.assertIn("requires torch", r.stderr)
+
+    @unittest.skipUnless(_gpu_stack_available(), "GPU fusion example requires torch+CUDA+triton")
+    def test_gpu_fusion_example_runs_and_passes(self):
+        script = ROOT / "examples" / "loss_fusion_minimal.py"
+        env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}
+        r = subprocess.run(
+            [sys.executable, "-B", str(script)],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=300,
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("PASS: fused EnergyLoss matches FP64 eager reference", r.stdout)
+        self.assertIn("Note: NVIDIA GPU run verifies numerical equivalence only", r.stdout)
 
 
 class ReadmePolicyNegativeTests(unittest.TestCase):
