@@ -57,7 +57,7 @@ python3 -B scripts/check_image_redlines.py image/Dockerfile
 
 # 全量验证（需要 requirements.txt 里的 matplotlib>=3.7）：
 python3 -m pip install -r requirements.txt
-python3 -B -m unittest discover -s tests -t .
+PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -t .
 python3 -B scripts/audit_numbers.py
 ```
 
