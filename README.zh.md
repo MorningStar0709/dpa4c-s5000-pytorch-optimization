@@ -94,11 +94,8 @@ python3 -B examples/loss_fusion_minimal.py --cpu-reference # 纯 CPU 参考公�
 | 资源 | 标识符 / URL |
 |---|---|
 | 公开 GitHub 仓库 | `https://github.com/MorningStar0709/dpa4c-s5000-pytorch-optimization` |
-| 代码 Software 概念 DOI | `10.5281/zenodo.25712439`（`https://doi.org/10.5281/zenodo.25712439`） |
-| 代码 Software 当前版本 DOI（`v9af`） | `10.5281/zenodo.25740647`（`https://doi.org/10.5281/zenodo.25740647`） |
-| 报告版本 DOI | `10.5281/zenodo.25711200`（`https://doi.org/10.5281/zenodo.25711200`） |
-| 报告概念 DOI | `10.5281/zenodo.25711199`（`https://doi.org/10.5281/zenodo.25711199`） |
-| 本仓编译报告 | [`report.pdf`](report.pdf) |
+| 代码 DOI（始终指向最新发布版本） | `10.5281/zenodo.25712439`（`https://doi.org/10.5281/zenodo.25712439`） |
+| 报告 DOI | `10.5281/zenodo.25711200`（`https://doi.org/10.5281/zenodo.25711200`） |
 | 上游对照仓库（未 vendored） | `https://github.com/lhhhappy/dpa4c-mtt-s5000`，commit `541300ba2c5e0a70440645a3cd112e92dfea7ee0`（MIT） |
 
-引用建议：代码 *DPA4C on MTT S5000 PyTorch Optimization: v9af Implementation Code (Attempt 173827)*（v9af，2026-12-28），Zenodo 版本 DOI `10.5281/zenodo.25740647`；报告 *Optimizing DPA4C on MTT S5000 within PyTorch/torch_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling*（2026），报告 DOI `10.5281/zenodo.25711200`。
+引用建议：代码 *DPA4C on MTT S5000 PyTorch Optimization: v9af Implementation Code (Attempt 173827)*（2026-12-29），Zenodo，版本 DOI `10.5281/zenodo.25740647`；报告 *Optimizing DPA4C on MTT S5000 within PyTorch/torch_musa: Measured Levers, Host-Device Decomposition, and the Operator-Graph Ceiling*（2026），报告版本 DOI `10.5281/zenodo.25711200`。

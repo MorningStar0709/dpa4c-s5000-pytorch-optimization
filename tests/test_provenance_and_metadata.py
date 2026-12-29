@@ -251,6 +251,7 @@ class ReadmePolicyTests(unittest.TestCase):
             text = (ROOT / name).read_text(encoding="utf-8")
             self.assertIsNone(re.search(r"\bBL[123]\b|Low #\d", text), name)
             self.assertNotIn("10.5281/zenodo.25715517", text, name)
+            self.assertNotIn("10.5281/zenodo.25711199", text, name)
 
     def test_readmes_are_concise(self):
         for name in ("README.md", "README.zh.md"):
